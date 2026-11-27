@@ -27,7 +27,7 @@ def test_run_uninstall_cleans_processes_appx_pacman_and_artifacts(
     monkeypatch.setattr(uninstaller, "unregister_apk_association", unassoc_spy)
 
     app_data = local_app_data / "TINAE"
-    for folder in ("WSA", "tools", "cache", "staging", "logs"):
+    for folder in ("WSA", "wsa-pacman", "tools", "cache", "staging", "logs"):
         (app_data / folder).mkdir(parents=True)
         (app_data / folder / "file.txt").write_text("data", encoding="utf-8")
     (app_data / "resume_state.json").write_text("{}", encoding="utf-8")
@@ -52,6 +52,7 @@ def test_run_uninstall_cleans_processes_appx_pacman_and_artifacts(
     assert result.reboot_required is False
     unassoc_spy.assert_called_once_with(logger)
     assert not (app_data / "WSA").exists()
+    assert not (app_data / "wsa-pacman").exists()
     assert not (app_data / "tools").exists()
     assert not (app_data / "cache").exists()
     assert not (app_data / "staging").exists()

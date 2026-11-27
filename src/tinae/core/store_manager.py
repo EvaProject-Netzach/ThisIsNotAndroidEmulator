@@ -1,11 +1,10 @@
-"""Post-installation APK queue management and native .apk/.xapk file association."""
+"""Post-installation APK queue management and portable WSA PacMan setup."""
 
 from __future__ import annotations
 
 import ctypes
 import os
 import shutil
-import sys
 import threading
 from pathlib import Path
 from typing import Optional
@@ -14,6 +13,7 @@ import requests
 
 from .adb_manager import DEFAULT_WSA_ADB_ADDRESS, install_apk
 from .downloader import download_file
+from .extractor import extract_zip
 from .logger import DualLogger
 from .models import InstallConfig
 from .paths import get_app_data_dir, get_downloads_dir
@@ -28,6 +28,9 @@ FDROID_APK_URL = "https://f-droid.org/F-Droid.apk"
 AURORA_RELEASES_API_URL = (
     "https://gitlab.com/api/v4/projects/AuroraOSS%2FAuroraStore/releases"
 )
+WSA_PACMAN_RELEASES_API_URL = (
+    "https://api.github.com/repos/alesimula/wsa_pacman/releases"
+)
 APK_PROGID = "TINAE.apk"
 APK_EXTENSIONS = (".apk", ".xapk")
 EXPLORER_FILE_EXTS_BASE = r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts"
@@ -36,44 +39,7 @@ SHCNF_IDLIST = 0x0000
 
 
 class StoreManagerError(RuntimeError):
-    """Raised when fetching official store APKs, associating .apk/.xapk, or deploying fails."""
-
-
-def get_running_executable_path() -> Path:
-    """Return the real outer executable path (safe under Nuitka --onefile)."""
-    raw = os.environ.get("NUITKA_ONEFILE_BINARY") or os.path.abspath(sys.argv[0])
-    return Path(raw).resolve()
-
-
-def ensure_persistent_executable(
-    logger: DualLogger,
-    *,
-    target_dir: Optional[Path] = None,
-    source_exe: Optional[Path] = None,
-) -> Path:
-    """Copy the running ``TINAE.exe`` to ``%LOCALAPPDATA%\\TINAE\\TINAE.exe``."""
-    app_dir = target_dir if target_dir is not None else get_app_data_dir()
-    app_dir.mkdir(parents=True, exist_ok=True)
-    dest_exe = (app_dir / "TINAE.exe").resolve()
-
-    src_exe = source_exe.resolve() if source_exe is not None else get_running_executable_path()
-    if src_exe.is_file() and src_exe.suffix.lower() == ".exe" and src_exe != dest_exe:
-        try:
-            shutil.copy2(src_exe, dest_exe)
-            logger.info(
-                f"Copied TINAE executable to persistent path {dest_exe}.",
-                source="store_manager",
-            )
-        except OSError as exc:
-            logger.warning(
-                f"Could not copy TINAE.exe to {dest_exe}: {exc}",
-                source="store_manager",
-            )
-            return src_exe
-    elif not dest_exe.is_file():
-        return src_exe
-
-    return dest_exe
+    """Raised when fetching official store APKs, WSA PacMan, or deploying fails."""
 
 
 def _notify_shell_assoc_changed() -> None:
@@ -120,11 +86,10 @@ def _clear_competing_file_exts(ext: str) -> None:
 def register_apk_association(
     logger: DualLogger,
     *,
+    exe_path: Path,
     command: Optional[str] = None,
-    target_dir: Optional[Path] = None,
-    source_exe: Optional[Path] = None,
 ) -> None:
-    """Associate ``.apk`` and ``.xapk`` with TINAE in ``HKCU\\Software\\Classes``."""
+    """Associate ``.apk`` and ``.xapk`` with ``wsa_pacman.exe`` via ``winreg``."""
     if winreg is None:
         logger.warning(
             "winreg unavailable; skipping .apk/.xapk file association.",
@@ -132,11 +97,8 @@ def register_apk_association(
         )
         return
 
-    persistent_exe = ensure_persistent_executable(
-        logger, target_dir=target_dir, source_exe=source_exe
-    )
-    open_cmd = command if command is not None else f'"{persistent_exe}" --install-apk "%1"'
-    icon_value = f"{persistent_exe},0"
+    open_cmd = command if command is not None else f'"{exe_path}" "%1"'
+    icon_value = f"{exe_path},0"
 
     logger.info(
         "Registering .apk and .xapk file associations in HKCU\\Software\\Classes...",
@@ -185,17 +147,18 @@ def register_apk_association(
 
     _notify_shell_assoc_changed()
     logger.info(
-        "Registered .apk and .xapk double-click associations with TINAE.",
+        f"Registered .apk and .xapk double-click associations -> {exe_path}.",
         source="store_manager",
     )
 
 
 def unregister_apk_association(logger: DualLogger) -> None:
-    """Remove TINAE's ``.apk`` and ``.xapk`` associations from the Windows registry."""
+    """Remove ``.apk``, ``.xapk``, and WSA PacMan keys from HKCU registry."""
     if winreg is None:
         return
 
-    _delete_registry_tree(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{APK_PROGID}")
+    for progid in (APK_PROGID, "WSA-pacman", "WSA-pacman.apk"):
+        _delete_registry_tree(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{progid}")
 
     for ext in APK_EXTENSIONS:
         _delete_registry_tree(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{ext}")
@@ -204,7 +167,101 @@ def unregister_apk_association(logger: DualLogger) -> None:
         )
 
     _notify_shell_assoc_changed()
-    logger.info("Removed TINAE .apk and .xapk file associations.", source="store_manager")
+    logger.info("Removed .apk, .xapk, and WSA PacMan registry associations.", source="store_manager")
+
+
+def resolve_wsa_pacman_portable_url(
+    logger: DualLogger,
+    *,
+    session: Optional[requests.Session] = None,
+    api_url: str = WSA_PACMAN_RELEASES_API_URL,
+    timeout: float = 15.0,
+) -> tuple[str, str]:
+    """Resolve the latest official ``WSA-pacman-v*-portable.zip`` from GitHub."""
+    http = session or requests.Session()
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "TINAE-Installer",
+    }
+    logger.info("Resolving latest portable WSA PacMan release...", source="store_manager")
+
+    try:
+        response = http.get(
+            api_url, headers=headers, params={"per_page": 10}, timeout=timeout
+        )
+        response.raise_for_status()
+        releases = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise StoreManagerError(
+            f"Failed to query WSA PacMan releases: {exc}"
+        ) from exc
+
+    if not isinstance(releases, list):
+        raise StoreManagerError("Unexpected WSA PacMan releases response format.")
+
+    for release in releases:
+        if release.get("draft") or release.get("prerelease"):
+            continue
+        for asset in release.get("assets") or []:
+            name = str(asset.get("name") or "")
+            url = str(asset.get("browser_download_url") or "")
+            lower = name.lower()
+            if (
+                url
+                and lower.startswith("wsa-pacman-v")
+                and lower.endswith("-portable.zip")
+            ):
+                logger.info(
+                    f"Resolved portable WSA PacMan archive: {name}",
+                    source="store_manager",
+                )
+                return name, url
+
+    raise StoreManagerError(
+        "No WSA-pacman-v*-portable.zip asset found in GitHub releases."
+    )
+
+
+def install_wsa_pacman_portable(
+    logger: DualLogger,
+    *,
+    app_data_dir: Optional[Path] = None,
+    downloads_dir: Optional[Path] = None,
+    session: Optional[requests.Session] = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> Path:
+    """Download, extract portable WSA PacMan, and register .apk/.xapk associations."""
+    data_root = app_data_dir if app_data_dir is not None else get_app_data_dir()
+    dl_dir = downloads_dir if downloads_dir is not None else get_downloads_dir()
+    pacman_dir = data_root / "wsa-pacman"
+
+    asset_name, zip_url = resolve_wsa_pacman_portable_url(logger, session=session)
+    zip_path = dl_dir / asset_name
+
+    download_file(
+        zip_url,
+        zip_path,
+        logger,
+        session=session,
+        cancel_event=cancel_event,
+        source="store_manager",
+    )
+
+    if pacman_dir.exists():
+        shutil.rmtree(pacman_dir, ignore_errors=True)
+    extract_zip(zip_path, pacman_dir, logger, cancel_event=cancel_event)
+
+    wsa_pacman_exe = next(
+        (p for p in sorted(pacman_dir.rglob("*.exe")) if "pacman" in p.name.lower()),
+        None,
+    )
+    if wsa_pacman_exe is None:
+        raise StoreManagerError(
+            f"WSA PacMan executable (*pacman*.exe) not found inside: {pacman_dir}"
+        )
+
+    register_apk_association(logger, exe_path=wsa_pacman_exe)
+    return wsa_pacman_exe
 
 
 def resolve_aurora_apk_url(

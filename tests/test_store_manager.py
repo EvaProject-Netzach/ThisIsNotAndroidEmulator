@@ -1,7 +1,9 @@
-"""Unit tests for core.store_manager official store resolution and APK queuing."""
+"""Unit tests for core.store_manager portable WSA PacMan and APK deployment."""
 
 from __future__ import annotations
 
+import io
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -13,8 +15,7 @@ from tinae.core.runner import CommandResult
 from tinae.core.store_manager import (
     APK_PROGID,
     deploy_post_install_apps,
-    get_running_executable_path,
-    register_apk_association,
+    install_wsa_pacman_portable,
     resolve_aurora_apk_url,
     unregister_apk_association,
 )
@@ -105,26 +106,38 @@ def test_deploy_post_install_apps_queues_stores_and_custom_apk(tmp_path: Path) -
     assert runner.run.call_count == 3
 
 
-def test_get_running_executable_path_prefers_nuitka_env(
+def test_install_wsa_pacman_portable_extracts_and_registers_winreg(
     monkeypatch, tmp_path: Path
 ) -> None:
-    """get_running_executable_path uses NUITKA_ONEFILE_BINARY when set."""
-    real_exe = tmp_path / "Downloads" / "TINAE.exe"
-    real_exe.parent.mkdir(parents=True)
-    real_exe.write_bytes(b"exe")
-    monkeypatch.setenv("NUITKA_ONEFILE_BINARY", str(real_exe))
+    """install_wsa_pacman_portable extracts zip and points .apk/.xapk to wsa_pacman.exe."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("WSA-pacman/WSA-pacman.exe", b"portable-pacman")
+    zip_bytes = buf.getvalue()
 
-    assert get_running_executable_path() == real_exe.resolve()
+    api_resp = MagicMock()
+    api_resp.json.return_value = [
+        {
+            "tag_name": "v1.4.0",
+            "draft": False,
+            "prerelease": False,
+            "assets": [
+                {
+                    "name": "WSA-pacman-v1.4.0-portable.zip",
+                    "browser_download_url": "https://github.example/WSA-pacman-v1.4.0-portable.zip",
+                }
+            ],
+        }
+    ]
 
+    dl_resp = MagicMock()
+    dl_resp.headers = {"Content-Length": str(len(zip_bytes))}
+    dl_resp.iter_content.return_value = iter([zip_bytes])
+    dl_resp.__enter__ = MagicMock(return_value=dl_resp)
+    dl_resp.__exit__ = MagicMock(return_value=False)
 
-def test_register_and_unregister_apk_association(
-    monkeypatch, tmp_path: Path
-) -> None:
-    """register_apk_association copies exe, registers .apk/.xapk, and notifies shell."""
-    source_exe = tmp_path / "Downloads" / "TINAE.exe"
-    source_exe.parent.mkdir(parents=True)
-    source_exe.write_bytes(b"tinae-binary")
-    persistent_dir = tmp_path / "AppData" / "TINAE"
+    session = MagicMock()
+    session.get.side_effect = [api_resp, dl_resp]
 
     fake_key = MagicMock()
     fake_key.__enter__ = MagicMock(return_value=fake_key)
@@ -132,54 +145,44 @@ def test_register_and_unregister_apk_association(
 
     created_keys: list[str] = []
     set_values: list[str] = []
-    deleted_keys: list[str] = []
+    deleted_trees: list[str] = []
     notify_spy = MagicMock()
-
-    def fake_create_key_ex(_hive, subkey, _res, _access):
-        created_keys.append(subkey)
-        return fake_key
 
     fake_winreg = SimpleNamespace(
         HKEY_CURRENT_USER="HKCU",
         KEY_SET_VALUE=2,
-        KEY_QUERY_VALUE=1,
         KEY_READ=0x20019,
         REG_SZ=1,
-        CreateKeyEx=fake_create_key_ex,
-        SetValueEx=lambda _k, _name, _res, _type, val: set_values.append(str(val)),
-        DeleteKey=lambda _hive, subkey: deleted_keys.append(subkey),
-        OpenKey=MagicMock(side_effect=OSError("not present")),
-        QueryValueEx=MagicMock(),
-        DeleteValue=MagicMock(),
+        CreateKeyEx=lambda _h, sub, _r, _a: (created_keys.append(sub), fake_key)[1],
+        SetValueEx=lambda _k, _n, _r, _t, val: set_values.append(str(val)),
+        OpenKey=MagicMock(side_effect=OSError("missing")),
     )
     monkeypatch.setattr(store_manager, "winreg", fake_winreg)
     monkeypatch.setattr(store_manager, "_notify_shell_assoc_changed", notify_spy)
-
-    deleted_trees: list[str] = []
     monkeypatch.setattr(
         store_manager,
         "_delete_registry_tree",
-        lambda _hive, subkey: deleted_trees.append(subkey),
+        lambda _h, sub: deleted_trees.append(sub),
     )
 
-    logger = DualLogger(log_file=tmp_path / "assoc.log")
-    register_apk_association(
-        logger, target_dir=persistent_dir, source_exe=source_exe
+    app_data = tmp_path / "AppData" / "TINAE"
+    logger = DualLogger(log_file=tmp_path / "pacman_portable.log")
+    exe_path = install_wsa_pacman_portable(
+        logger,
+        app_data_dir=app_data,
+        downloads_dir=tmp_path / "downloads",
+        session=session,
     )
     unregister_apk_association(logger)
     logger.close()
 
-    expected_exe = (persistent_dir / "TINAE.exe").resolve()
-    assert expected_exe.is_file()
-    assert expected_exe.read_bytes() == b"tinae-binary"
+    expected_exe = app_data / "wsa-pacman" / "WSA-pacman" / "WSA-pacman.exe"
+    assert exe_path == expected_exe
+    assert expected_exe.read_bytes() == b"portable-pacman"
     assert r"Software\Classes\.apk" in created_keys
     assert r"Software\Classes\.xapk" in created_keys
-    assert rf"Software\Classes\{APK_PROGID}\shell\open\command" in created_keys
-    assert f'"{expected_exe}" --install-apk "%1"' in set_values
+    assert f'"{expected_exe}" "%1"' in set_values
     assert f"{expected_exe},0" in set_values
     assert notify_spy.call_count == 2
-    assert r"Software\Classes\.apk" in deleted_trees
-    assert r"Software\Classes\.xapk" in deleted_trees
     assert rf"Software\Classes\{APK_PROGID}" in deleted_trees
-    assert rf"{store_manager.EXPLORER_FILE_EXTS_BASE}\.apk" in deleted_trees
-    assert rf"{store_manager.EXPLORER_FILE_EXTS_BASE}\.xapk" in deleted_trees
+    assert r"Software\Classes\WSA-pacman" in deleted_trees

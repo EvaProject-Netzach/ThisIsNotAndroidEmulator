@@ -102,7 +102,7 @@ def test_orchestrator_runs_full_pipeline_in_worker_thread(
     register_spy = MagicMock()
     monkeypatch.setattr(orch_mod, "register_wsa_package", register_spy)
     assoc_spy = MagicMock()
-    monkeypatch.setattr(orch_mod, "register_apk_association", assoc_spy)
+    monkeypatch.setattr(orch_mod, "install_wsa_pacman_portable", assoc_spy)
     shortcut_spy = MagicMock(return_value=[])
     monkeypatch.setattr(orch_mod, "create_app_shortcuts", shortcut_spy)
     launch_spy = MagicMock(return_value=True)

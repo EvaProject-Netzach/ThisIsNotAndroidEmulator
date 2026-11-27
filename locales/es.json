@@ -35,7 +35,7 @@
     "include_gapps": "Incluir Google Play Store (GApps)",
     "include_gapps_hint": "Descarga el release LTS de MustardChef/WSABuilds con Google Play Services en lugar de NoGApps.",
     "post_install_title": "Post-instalación (se instalan vía ADB tras registrar WSA)",
-    "associate_apk_files": "Asociar archivos .apk con TINAE (Doble clic para instalar)",
+    "associate_apk_files": "Instalar WSA PacMan (Instalador .apk y .xapk con doble clic)",
     "add_shortcuts_desktop": "Agregar tiendas y APKs instalados al Escritorio",
     "add_shortcuts_taskbar": "Agregar tiendas y APKs instalados a la Barra de tareas",
     "install_fdroid": "F-Droid (descarga oficial)",
@@ -83,15 +83,6 @@
     "auto_resume_checkbox": "Guardar mis opciones para continuar al reabrir TINAE",
     "restart_now": "Reiniciar ahora",
     "later": "Más tarde"
-  },
-  "apk_installer": {
-    "title": "TINAE — Instalador de APK",
-    "preparing": "Preparando instalación de {name}...",
-    "connecting": "Iniciando WSA y conectando ADB...",
-    "installing": "Instalando {name}...",
-    "success": "{name} se instaló correctamente.",
-    "failed": "Error al instalar {name}: {error}",
-    "close_button": "Cerrar"
   },
   "status": {
     "calculating": "Calculando...",

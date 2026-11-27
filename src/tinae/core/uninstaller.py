@@ -178,7 +178,7 @@ def _cleanup_tinae_artifacts(
         logger=logger,
     )
 
-    for folder_name in ("WSA", "tools", "cache", "staging"):
+    for folder_name in ("WSA", "wsa-pacman", "tools", "cache", "staging"):
         target = app_data_dir / folder_name
         if target.exists():
             logger.info(f"Removing {target}...", source="uninstaller")

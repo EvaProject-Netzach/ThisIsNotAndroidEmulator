@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -31,6 +33,13 @@ def get_desktop_dir() -> Path:
     if user_profile:
         return Path(user_profile) / "Desktop"
     return Path.home() / "Desktop"
+
+
+def get_start_menu_programs_dir() -> Path:
+    """Return the user's Start Menu Programs directory where WSA places .lnk files."""
+    app_data = os.environ.get("APPDATA")
+    base = Path(app_data) if app_data else (Path.home() / "AppData" / "Roaming")
+    return base / "Microsoft" / "Windows" / "Start Menu" / "Programs"
 
 
 def get_taskbar_pinned_dir() -> Path:
@@ -121,6 +130,56 @@ def build_shortcut_targets(
     return targets
 
 
+def find_start_menu_shortcut(
+    target: AppShortcutTarget,
+    start_menu_dir: Path,
+) -> Optional[Path]:
+    """Find a WSA-generated Start Menu ``.lnk`` matching ``target``."""
+    if not start_menu_dir.is_dir():
+        return None
+
+    search_terms = [target.display_name.lower()]
+    if target.package_name == "com.android.vending":
+        search_terms.extend(["play store", "google play"])
+
+    for lnk in sorted(start_menu_dir.rglob("*.lnk")):
+        stem_lower = lnk.stem.lower()
+        if any(term in stem_lower for term in search_terms):
+            return lnk
+    return None
+
+
+def _wait_for_start_menu_shortcuts(
+    targets: list[AppShortcutTarget],
+    start_menu_dir: Path,
+    logger: DualLogger,
+    *,
+    wait_seconds: float = 8.0,
+    poll_interval: float = 1.0,
+) -> dict[str, Path]:
+    """Wait briefly for ``WsaClient.exe`` to sync Start Menu ``.lnk`` icons."""
+    found: dict[str, Path] = {}
+    deadline = time.monotonic() + max(0.0, wait_seconds)
+
+    while True:
+        for target in targets:
+            if target.package_name not in found:
+                match = find_start_menu_shortcut(target, start_menu_dir)
+                if match is not None:
+                    found[target.package_name] = match
+
+        if len(found) == len(targets) or time.monotonic() >= deadline:
+            break
+
+        logger.info(
+            "Waiting for WSA Start Menu shortcuts/icons to sync...",
+            source="shortcut_manager",
+        )
+        time.sleep(poll_interval)
+
+    return found
+
+
 def _create_windows_shortcut(
     lnk_path: Path,
     target_exe: Path,
@@ -128,7 +187,7 @@ def _create_windows_shortcut(
     icon_path: Path,
     runner: CommandRunner,
 ) -> None:
-    """Create a ``.lnk`` file via WScript.Shell COM in PowerShell."""
+    """Create a fallback ``.lnk`` file via WScript.Shell COM in PowerShell."""
     lnk_path.parent.mkdir(parents=True, exist_ok=True)
     esc_lnk = str(lnk_path).replace("'", "''")
     esc_tgt = str(target_exe).replace("'", "''")
@@ -174,6 +233,22 @@ def _try_shell_pin_to_taskbar(lnk_path: Path, runner: CommandRunner) -> None:
         pass
 
 
+def _place_shortcut(
+    dest_lnk: Path,
+    start_menu_lnk: Optional[Path],
+    wsa_client: Path,
+    args: str,
+    icon_path: Path,
+    runner: CommandRunner,
+) -> None:
+    """Copy Start Menu ``.lnk`` (with native Android icon) or create fallback."""
+    dest_lnk.parent.mkdir(parents=True, exist_ok=True)
+    if start_menu_lnk is not None and start_menu_lnk.is_file():
+        shutil.copy2(start_menu_lnk, dest_lnk)
+    else:
+        _create_windows_shortcut(dest_lnk, wsa_client, args, icon_path, runner)
+
+
 def create_app_shortcuts(
     config: InstallConfig,
     runner: CommandRunner,
@@ -183,9 +258,11 @@ def create_app_shortcuts(
     app_data_dir: Optional[Path] = None,
     desktop_dir: Optional[Path] = None,
     taskbar_dir: Optional[Path] = None,
+    start_menu_dir: Optional[Path] = None,
     discovered_custom_packages: Optional[list[AppShortcutTarget]] = None,
+    wait_seconds: float = 8.0,
 ) -> list[Path]:
-    """Create Desktop and/or Taskbar ``.lnk`` shortcuts for installed apps."""
+    """Create Desktop and/or Taskbar ``.lnk`` shortcuts using WSA Start Menu icons."""
     if not config.add_shortcuts_desktop and not config.add_shortcuts_taskbar:
         return []
 
@@ -202,21 +279,34 @@ def create_app_shortcuts(
 
     desk = desktop_dir if desktop_dir is not None else get_desktop_dir()
     tbar = taskbar_dir if taskbar_dir is not None else get_taskbar_pinned_dir()
+    smenu = (
+        start_menu_dir
+        if start_menu_dir is not None
+        else get_start_menu_programs_dir()
+    )
     data_root = app_data_dir if app_data_dir is not None else get_app_data_dir()
+
+    start_menu_links = _wait_for_start_menu_shortcuts(
+        targets, smenu, logger, wait_seconds=wait_seconds
+    )
 
     created: list[Path] = []
     for target in targets:
         args = f"/launch wsa://{target.package_name}"
+        native_lnk = start_menu_links.get(target.package_name)
+
         if config.add_shortcuts_desktop:
             desk_lnk = desk / f"{target.display_name}.lnk"
             try:
-                _create_windows_shortcut(desk_lnk, wsa_client, args, icon_path, runner)
+                _place_shortcut(
+                    desk_lnk, native_lnk, wsa_client, args, icon_path, runner
+                )
                 created.append(desk_lnk)
                 logger.info(
                     f"Created Desktop shortcut: {desk_lnk.name}",
                     source="shortcut_manager",
                 )
-            except CommandExecutionError as exc:
+            except (OSError, CommandExecutionError) as exc:
                 logger.warning(
                     f"Failed creating Desktop shortcut for {target.display_name}: {exc}",
                     source="shortcut_manager",
@@ -225,14 +315,16 @@ def create_app_shortcuts(
         if config.add_shortcuts_taskbar:
             tbar_lnk = tbar / f"{target.display_name}.lnk"
             try:
-                _create_windows_shortcut(tbar_lnk, wsa_client, args, icon_path, runner)
+                _place_shortcut(
+                    tbar_lnk, native_lnk, wsa_client, args, icon_path, runner
+                )
                 _try_shell_pin_to_taskbar(tbar_lnk, runner)
                 created.append(tbar_lnk)
                 logger.info(
                     f"Created Taskbar shortcut: {tbar_lnk.name}",
                     source="shortcut_manager",
                 )
-            except CommandExecutionError as exc:
+            except (OSError, CommandExecutionError) as exc:
                 logger.warning(
                     f"Failed creating Taskbar shortcut for {target.display_name}: {exc}",
                     source="shortcut_manager",

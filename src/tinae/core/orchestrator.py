@@ -23,7 +23,7 @@ from .shortcut_manager import (
     create_app_shortcuts,
     list_third_party_packages,
 )
-from .store_manager import deploy_post_install_apps, register_apk_association
+from .store_manager import deploy_post_install_apps, install_wsa_pacman_portable
 from .system_check import inspect_system
 from .wsa_installer import (
     ensure_dism_features,
@@ -258,8 +258,14 @@ class InstallOrchestrator:
 
             if config.associate_apk_files:
                 self._check_cancelled()
-                emit(InstallStage.INSTALL_APPS, "Registering .apk file association...")
-                register_apk_association(self._logger)
+                emit(InstallStage.INSTALL_APPS, "Installing portable WSA PacMan...")
+                install_wsa_pacman_portable(
+                    self._logger,
+                    app_data_dir=base_work_dir,
+                    downloads_dir=downloads_dir,
+                    session=self._session,
+                    cancel_event=self._cancel_event,
+                )
 
             installed_apks: list[Path] = []
             discovered_custom_targets: list[AppShortcutTarget] = []
@@ -319,6 +325,8 @@ class InstallOrchestrator:
                             AppShortcutTarget(display_name=label, package_name=pkg)
                         )
 
+            launch_wsa(self._logger)
+
             if config.add_shortcuts_desktop or config.add_shortcuts_taskbar:
                 self._check_cancelled()
                 emit(InstallStage.INSTALL_APPS, "Creating Desktop/Taskbar shortcuts...")
@@ -331,7 +339,6 @@ class InstallOrchestrator:
                     discovered_custom_packages=discovered_custom_targets,
                 )
 
-            launch_wsa(self._logger)
             emit(InstallStage.COMPLETED, "WSA installation completed.", percent=100.0)
             result = OrchestratorResult(
                 success=True,

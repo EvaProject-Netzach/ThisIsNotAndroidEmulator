@@ -49,28 +49,28 @@ def test_list_third_party_packages_parses_adb_pm_output(tmp_path: Path) -> None:
     assert pkgs == {"org.fdroid.fdroid", "com.example.game"}
 
 
-def test_create_and_remove_app_shortcuts(tmp_path: Path) -> None:
-    """create_app_shortcuts generates .lnk entries and remove_created_shortcuts deletes them."""
+def test_create_and_remove_app_shortcuts_copies_start_menu_icons(
+    tmp_path: Path,
+) -> None:
+    """create_app_shortcuts copies native WSA Start Menu .lnk files when available."""
     wsa_dir = tmp_path / "WSA" / "WsaClient"
     wsa_dir.mkdir(parents=True)
     (wsa_dir / "WsaClient.exe").write_bytes(b"stub")
+
+    start_menu_dir = tmp_path / "StartMenu" / "Programs"
+    start_menu_dir.mkdir(parents=True)
+    native_play_lnk = start_menu_dir / "Google Play Store.lnk"
+    native_play_lnk.write_bytes(b"native-lnk-with-android-icon")
 
     desk_dir = tmp_path / "Desktop"
     tbar_dir = tmp_path / "Taskbar"
     app_data = tmp_path / "AppData"
     app_data.mkdir()
 
-    def fake_run(cmd, **_kwargs):
-        # Simulate PowerShell WScript.Shell creating the .lnk file
-        if "CreateShortcut" in cmd[-1]:
-            for folder in (desk_dir, tbar_dir):
-                folder.mkdir(parents=True, exist_ok=True)
-                if str(folder).replace("'", "''") in cmd[-1]:
-                    (folder / "Google Play Store.lnk").write_bytes(b"lnk")
-        return CommandResult(command=cmd, returncode=0, stdout="", stderr="")
-
     runner = MagicMock()
-    runner.run.side_effect = fake_run
+    runner.run.return_value = CommandResult(
+        command=["powershell"], returncode=0, stdout="", stderr=""
+    )
 
     logger = DualLogger(log_file=tmp_path / "shortcuts.log")
     config = InstallConfig(
@@ -87,11 +87,13 @@ def test_create_and_remove_app_shortcuts(tmp_path: Path) -> None:
         app_data_dir=app_data,
         desktop_dir=desk_dir,
         taskbar_dir=tbar_dir,
+        start_menu_dir=start_menu_dir,
+        wait_seconds=0.0,
     )
 
     assert len(created) == 2
-    assert (desk_dir / "Google Play Store.lnk").is_file()
-    assert (tbar_dir / "Google Play Store.lnk").is_file()
+    assert (desk_dir / "Google Play Store.lnk").read_bytes() == b"native-lnk-with-android-icon"
+    assert (tbar_dir / "Google Play Store.lnk").read_bytes() == b"native-lnk-with-android-icon"
     assert (app_data / "shortcuts.json").is_file()
 
     remove_created_shortcuts(logger, app_data_dir=app_data)
