@@ -6,22 +6,31 @@ import os
 import queue
 import threading
 from tkinter import messagebox
+from typing import Optional
 
 import customtkinter as ctk
 
 from tinae.core.i18n import I18nManager
 from tinae.core.logger import DualLogger
-from tinae.core.models import LogRecord, SystemInfo
+from tinae.core.models import InstallConfig, LogRecord, SystemInfo
 from tinae.core.orchestrator import (
     InstallOrchestrator,
     InstallProgress,
     OrchestratorResult,
 )
 from tinae.core.paths import get_logs_dir, resource_path
+from tinae.core.resume_manager import (
+    ResumeManagerError,
+    consume_resume_state,
+    schedule_auto_resume,
+    trigger_system_reboot,
+)
+from tinae.core.runner import CommandRunner
 from tinae.core.system_check import inspect_system
 from tinae.gui.console_panel import ConsolePanel
 from tinae.gui.env_panel import EnvPanel
 from tinae.gui.options_panel import OptionsPanel
+from tinae.gui.reboot_dialog import RebootDialog
 from tinae.gui.top_bar import TopBar
 
 POLL_INTERVAL_MS = 80
@@ -30,14 +39,16 @@ POLL_INTERVAL_MS = 80
 class TinaeApp(ctk.CTk):
     """Root application window for TINAE."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, resume: bool = False) -> None:
         super().__init__()
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
 
         self._i18n = I18nManager()
         self._logger = DualLogger()
-        self._orchestrator = InstallOrchestrator(self._logger)
+        self._runner = CommandRunner(self._logger)
+        self._orchestrator = InstallOrchestrator(self._logger, runner=self._runner)
+        self._last_install_config: Optional[InstallConfig] = None
 
         self._log_queue: queue.Queue[LogRecord] = queue.Queue()
         self._event_queue: queue.Queue[object] = queue.Queue()
@@ -82,6 +93,21 @@ class TinaeApp(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(POLL_INTERVAL_MS, self._poll_queues)
         self._run_initial_system_check()
+        if resume:
+            self._handle_auto_resume()
+
+    def _handle_auto_resume(self) -> None:
+        """Consume saved resume state and auto-start installation if present."""
+        saved_config = consume_resume_state(self._runner, self._logger)
+        if saved_config is None:
+            return
+        self._env_panel.set_selected_target(saved_config.target)
+        self._options_panel.apply_install_config(saved_config)
+        self._logger.info(
+            "Resuming WSA installation automatically after system restart...",
+            source="gui",
+        )
+        self.after(250, self._start_install)
 
     def _run_initial_system_check(self) -> None:
         """Run ``inspect_system`` off the UI thread at startup."""
@@ -106,6 +132,7 @@ class TinaeApp(ctk.CTk):
 
         target = self._env_panel.get_selected_target()
         config = self._options_panel.build_install_config(target)
+        self._last_install_config = config
 
         self._env_panel.set_controls_enabled(False)
         self._options_panel.set_controls_enabled(False)
@@ -158,10 +185,27 @@ class TinaeApp(ctk.CTk):
         self._console_panel.set_running(False)
 
         if result.reboot_required:
-            messagebox.showwarning(
-                self._i18n.t("app.title"),
-                self._i18n.t("messages.reboot_required"),
-            )
+            dialog = RebootDialog(self, self._i18n)
+            self.wait_window(dialog)
+            decision = dialog.result
+
+            if (
+                decision.auto_resume or decision.restart_now
+            ) and self._last_install_config is not None:
+                try:
+                    schedule_auto_resume(
+                        self._last_install_config,
+                        self._runner,
+                        self._logger,
+                    )
+                except ResumeManagerError as exc:
+                    messagebox.showerror(self._i18n.t("app.title"), str(exc))
+
+            if decision.restart_now:
+                try:
+                    trigger_system_reboot(self._runner, self._logger)
+                except ResumeManagerError as exc:
+                    messagebox.showerror(self._i18n.t("app.title"), str(exc))
         elif result.success:
             messagebox.showinfo(
                 self._i18n.t("app.title"),

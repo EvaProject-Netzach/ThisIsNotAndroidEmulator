@@ -108,6 +108,12 @@ class EnvPanel(ctk.CTkFrame):
         self._system_info = info
         self._render_values()
 
+    def set_selected_target(self, target: TargetPlatform) -> None:
+        """Apply a target platform programmatically (e.g. during auto-resume)."""
+        self._manual_override = target
+        self._override_menu_var.set(target.display_name)
+        self._render_values()
+
     def get_selected_target(self) -> TargetPlatform:
         """Return manual override target if set, else auto-detected, else Win11 x64."""
         if self._manual_override is not None:

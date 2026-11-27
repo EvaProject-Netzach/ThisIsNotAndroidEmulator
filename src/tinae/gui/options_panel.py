@@ -154,6 +154,21 @@ class OptionsPanel(ctk.CTkFrame):
             custom_apk_paths=custom_paths,
         )
 
+    def apply_install_config(self, config: InstallConfig) -> None:
+        """Populate UI checkboxes and custom APK path from a saved ``InstallConfig``."""
+        self._gapps_var.set(config.include_gapps)
+        self._fdroid_var.set(config.install_fdroid)
+        self._aurora_var.set(config.install_aurora)
+        if config.custom_apk_paths:
+            self._custom_apk_path = config.custom_apk_paths[0]
+            self._custom_apk_var.set(True)
+            self._browse_button.configure(state="normal")
+        else:
+            self._custom_apk_path = None
+            self._custom_apk_var.set(False)
+            self._browse_button.configure(state="disabled")
+        self._update_apk_label()
+
     def set_controls_enabled(self, enabled: bool) -> None:
         """Enable or disable option controls while installation runs."""
         state = "normal" if enabled else "disabled"

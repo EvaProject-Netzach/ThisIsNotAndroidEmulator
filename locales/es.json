@@ -57,5 +57,12 @@
     "reboot_required": "Se activaron características de Windows. Reinicia tu PC y vuelve a ejecutar TINAE para finalizar.",
     "install_success": "La instalación de WSA se completó correctamente.",
     "install_failed": "La instalación falló: {error}"
+  },
+  "reboot_dialog": {
+    "title": "Reinicio Requerido",
+    "message": "Se habilitaron las características de virtualización de Windows. Es necesario reiniciar el equipo antes de registrar WSA.",
+    "auto_resume_checkbox": "Continuar instalación automáticamente al iniciar sesión",
+    "restart_now": "Reiniciar ahora",
+    "later": "Más tarde"
   }
 }

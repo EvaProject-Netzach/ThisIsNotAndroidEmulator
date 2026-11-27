@@ -14,6 +14,7 @@ def test_gui_modules_import_cleanly() -> None:
     import tinae.gui.console_panel  # noqa: F401
     import tinae.gui.env_panel  # noqa: F401
     import tinae.gui.options_panel  # noqa: F401
+    import tinae.gui.reboot_dialog  # noqa: F401
     import tinae.gui.top_bar  # noqa: F401
     import tinae.main  # noqa: F401
 

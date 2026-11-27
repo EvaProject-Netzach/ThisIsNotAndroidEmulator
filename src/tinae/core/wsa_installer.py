@@ -11,8 +11,14 @@ from .models import DismFeatureStatus
 from .paths import get_app_data_dir
 from .runner import CommandExecutionError, CommandRunner
 
+try:
+    import winreg  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - non-Windows platforms
+    winreg = None  # type: ignore[assignment]
+
 DISM_EXIT_REBOOT_REQUIRED = 3010
 DEFAULT_FEATURES = ("VirtualMachinePlatform", "HypervisorPlatform")
+APP_MODEL_UNLOCK_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
 
 
 class WsaInstallError(RuntimeError):
@@ -166,6 +172,46 @@ def stage_wsa_files(
     return target_dir
 
 
+def ensure_sideloading_enabled(logger: DualLogger) -> None:
+    """Enable AppX sideloading and developer unlock in the Windows registry.
+
+    Sets ``AllowAllTrustedApps = 1`` and ``AllowDevelopmentWithoutDevLicense = 1``
+    under ``HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock``
+    to prevent ``0x80073CFF`` errors on LTSC/Enterprise editions.
+    """
+    if winreg is None:
+        logger.warning(
+            "winreg unavailable; skipping AppModelUnlock registry configuration.",
+            source="wsa_installer",
+        )
+        return
+
+    logger.info(
+        "Ensuring AppX sideloading and developer mode are enabled in registry...",
+        source="wsa_installer",
+    )
+    try:
+        with winreg.CreateKeyEx(
+            winreg.HKEY_LOCAL_MACHINE,
+            APP_MODEL_UNLOCK_KEY,
+            0,
+            winreg.KEY_SET_VALUE,
+        ) as key:
+            winreg.SetValueEx(key, "AllowAllTrustedApps", 0, winreg.REG_DWORD, 1)
+            winreg.SetValueEx(
+                key, "AllowDevelopmentWithoutDevLicense", 0, winreg.REG_DWORD, 1
+            )
+    except OSError as exc:
+        raise WsaInstallError(
+            f"Failed to enable AppModelUnlock sideloading keys in registry: {exc}"
+        ) from exc
+
+    logger.info(
+        "Enabled AllowAllTrustedApps=1 and AllowDevelopmentWithoutDevLicense=1.",
+        source="wsa_installer",
+    )
+
+
 def register_wsa_package(
     wsa_dir: Path,
     runner: CommandRunner,
@@ -175,6 +221,8 @@ def register_wsa_package(
     manifest_path = wsa_dir / "AppxManifest.xml"
     if not manifest_path.is_file():
         raise WsaInstallError(f"AppxManifest.xml not found at {manifest_path}")
+
+    ensure_sideloading_enabled(logger)
 
     logger.info(
         f"Registering WSA package from {manifest_path}...",
@@ -190,8 +238,6 @@ def register_wsa_package(
             [
                 "powershell",
                 "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
                 "-Command",
                 ps_command,
             ],

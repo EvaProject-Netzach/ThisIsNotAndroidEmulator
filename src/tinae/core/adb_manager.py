@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import threading
 import time
@@ -131,18 +132,15 @@ def ensure_wsa_running(
 
     logger.info("Attempting to launch WSA via wsa:// URI...", source="adb_manager")
     try:
-        runner.run(
-            ["powershell", "-NoProfile", "-Command", "Start-Process 'wsa://'"],
-            timeout=10.0,
-            source="adb_manager",
-        )
-        return True
-    except CommandExecutionError as exc:
+        if hasattr(os, "startfile"):
+            os.startfile("wsa://")  # type: ignore[attr-defined]
+            return True
+    except OSError as exc:
         logger.warning(
             f"Could not launch WSA automatically: {exc}",
             source="adb_manager",
         )
-        return False
+    return False
 
 
 def connect_wsa(
