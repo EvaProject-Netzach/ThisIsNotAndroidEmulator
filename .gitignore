@@ -5,6 +5,7 @@ venv/
 dist/
 build/
 *.spec
+!tinae.spec
 *.exe
 *.7z
 *.zip

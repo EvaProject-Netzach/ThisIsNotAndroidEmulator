@@ -10,6 +10,7 @@ import pytest
 
 from tinae.core.extractor import (
     ExtractionError,
+    ensure_7zr_executable,
     extract_archive,
     extract_zip,
 )
@@ -77,3 +78,29 @@ def test_extract_7z_invokes_command_runner(tmp_path: Path) -> None:
     assert called_cmd[0] == str(fake_7zr)
     assert "x" in called_cmd
     assert str(archive) in called_cmd
+
+
+def test_ensure_7zr_executable_downloads_on_demand_when_missing(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """ensure_7zr_executable downloads 7zr.exe to tools_dir when not bundled."""
+    monkeypatch.setattr("tinae.core.extractor.shutil.which", lambda _name: None)
+    monkeypatch.setattr(
+        "tinae.core.extractor.resource_path", lambda _rel: tmp_path / "missing"
+    )
+
+    tools_dir = tmp_path / "tools"
+    resp = MagicMock()
+    resp.headers = {"Content-Length": "6"}
+    resp.iter_content.return_value = iter([b"7zrbin"])
+    resp.__enter__ = MagicMock(return_value=resp)
+    resp.__exit__ = MagicMock(return_value=False)
+    session = MagicMock()
+    session.get.return_value = resp
+
+    logger = DualLogger(log_file=tmp_path / "dl_7zr.log")
+    exe = ensure_7zr_executable(logger, tools_dir=tools_dir, session=session)
+    logger.close()
+
+    assert exe == tools_dir / "7zr.exe"
+    assert exe.read_bytes() == b"7zrbin"

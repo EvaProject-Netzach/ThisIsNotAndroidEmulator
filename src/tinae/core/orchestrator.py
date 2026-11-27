@@ -233,6 +233,8 @@ class InstallOrchestrator:
                 extract_dir,
                 self._logger,
                 runner=self._runner,
+                tools_dir=base_work_dir / "tools" if config.work_dir else None,
+                session=self._session,
                 cancel_event=self._cancel_event,
             )
 
@@ -267,6 +269,7 @@ class InstallOrchestrator:
                     self._runner,
                     self._logger,
                     cancel_event=self._cancel_event,
+                    wsa_dir=staged_dir,
                 )
 
                 self._check_cancelled()

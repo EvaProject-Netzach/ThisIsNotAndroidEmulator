@@ -8,9 +8,14 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Optional
 
+import requests
+
+from .downloader import download_file
 from .logger import DualLogger
 from .paths import get_tools_dir, resource_path
 from .runner import CommandExecutionError, CommandRunner
+
+SEVEN_ZIP_URL = "https://www.7-zip.org/a/7zr.exe"
 
 
 class ExtractionError(RuntimeError):
@@ -21,8 +26,12 @@ class ExtractionCancelledError(ExtractionError):
     """Raised when extraction is cancelled via a threading.Event."""
 
 
-def resolve_7zr_executable(explicit_path: Optional[Path] = None) -> Path:
-    """Locate ``7zr.exe`` in bundled resources, tools dir, or system PATH."""
+def resolve_7zr_executable(
+    explicit_path: Optional[Path] = None,
+    *,
+    tools_dir: Optional[Path] = None,
+) -> Optional[Path]:
+    """Locate ``7zr.exe`` in explicit path, bundled resources, tools dir, or PATH."""
     if explicit_path is not None and explicit_path.is_file():
         return explicit_path
 
@@ -30,7 +39,8 @@ def resolve_7zr_executable(explicit_path: Optional[Path] = None) -> Path:
         if candidate.is_file():
             return candidate
 
-    tools_candidate = get_tools_dir() / "7zr.exe"
+    target_tools_dir = tools_dir if tools_dir is not None else get_tools_dir()
+    tools_candidate = target_tools_dir / "7zr.exe"
     if tools_candidate.is_file():
         return tools_candidate
 
@@ -39,9 +49,45 @@ def resolve_7zr_executable(explicit_path: Optional[Path] = None) -> Path:
         if found:
             return Path(found)
 
-    raise ExtractionError(
-        "Could not locate 7zr.exe in bundled resources, tools directory, or PATH."
+    return None
+
+
+def ensure_7zr_executable(
+    logger: DualLogger,
+    *,
+    explicit_path: Optional[Path] = None,
+    tools_dir: Optional[Path] = None,
+    session: Optional[requests.Session] = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> Path:
+    """Return path to ``7zr.exe``, downloading it on demand if missing."""
+    existing = resolve_7zr_executable(explicit_path, tools_dir=tools_dir)
+    if existing is not None:
+        return existing
+
+    target_tools_dir = tools_dir if tools_dir is not None else get_tools_dir()
+    dest_path = target_tools_dir / "7zr.exe"
+    logger.info(
+        "7zr.exe not found locally; downloading from 7-zip.org...",
+        source="extractor",
     )
+    try:
+        download_file(
+            SEVEN_ZIP_URL,
+            dest_path,
+            logger,
+            session=session,
+            cancel_event=cancel_event,
+            source="extractor",
+        )
+    except Exception as exc:
+        raise ExtractionError(
+            f"Could not locate or download 7zr.exe: {exc}"
+        ) from exc
+
+    if not dest_path.is_file():
+        raise ExtractionError("7zr.exe download completed, but binary is missing.")
+    return dest_path
 
 
 def extract_7z(
@@ -51,13 +97,22 @@ def extract_7z(
     *,
     runner: Optional[CommandRunner] = None,
     seven_zip_path: Optional[Path] = None,
+    tools_dir: Optional[Path] = None,
+    session: Optional[requests.Session] = None,
+    cancel_event: Optional[threading.Event] = None,
     on_line: Optional[Callable[[str], None]] = None,
 ) -> Path:
     """Extract a ``.7z`` archive using ``7zr.exe`` with live output streaming."""
     if not archive_path.is_file():
         raise ExtractionError(f"Archive not found: {archive_path}")
 
-    exe = resolve_7zr_executable(seven_zip_path)
+    exe = ensure_7zr_executable(
+        logger,
+        explicit_path=seven_zip_path,
+        tools_dir=tools_dir,
+        session=session,
+        cancel_event=cancel_event,
+    )
     dest_dir.mkdir(parents=True, exist_ok=True)
     cmd_runner = runner or CommandRunner(logger)
 
@@ -135,6 +190,8 @@ def extract_archive(
     *,
     runner: Optional[CommandRunner] = None,
     seven_zip_path: Optional[Path] = None,
+    tools_dir: Optional[Path] = None,
+    session: Optional[requests.Session] = None,
     cancel_event: Optional[threading.Event] = None,
     on_line: Optional[Callable[[str], None]] = None,
 ) -> Path:
@@ -147,6 +204,9 @@ def extract_archive(
             logger,
             runner=runner,
             seven_zip_path=seven_zip_path,
+            tools_dir=tools_dir,
+            session=session,
+            cancel_event=cancel_event,
             on_line=on_line,
         )
     if suffix == ".zip":

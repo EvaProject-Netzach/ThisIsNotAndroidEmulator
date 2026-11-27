@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ import requests
 from .downloader import ProgressCallback, download_file
 from .extractor import extract_zip
 from .logger import DualLogger
-from .paths import get_downloads_dir, get_tools_dir
+from .paths import get_app_data_dir, get_downloads_dir, get_tools_dir
 from .runner import CommandExecutionError, CommandRunner
 
 PLATFORM_TOOLS_URL = (
@@ -69,6 +70,81 @@ def ensure_platform_tools(
     return adb_exe
 
 
+def is_wsa_running(runner: CommandRunner) -> bool:
+    """Return True if ``WsaClient.exe`` is currently running."""
+    try:
+        res = runner.run(
+            ["tasklist", "/FI", "IMAGENAME eq WsaClient.exe", "/NH"],
+            timeout=10.0,
+            source="adb_manager",
+        )
+        return res.succeeded and "wsaclient.exe" in res.stdout.lower()
+    except CommandExecutionError:
+        return False
+
+
+def _find_wsa_client_exe(wsa_dir: Optional[Path] = None) -> Optional[Path]:
+    """Locate ``WsaClient.exe`` inside the staged WSA directory if present."""
+    search_root = wsa_dir if wsa_dir is not None else (get_app_data_dir() / "WSA")
+    for candidate in (
+        search_root / "WsaClient" / "WsaClient.exe",
+        search_root / "WsaClient.exe",
+    ):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def ensure_wsa_running(
+    runner: CommandRunner,
+    logger: DualLogger,
+    *,
+    wsa_dir: Optional[Path] = None,
+) -> bool:
+    """Launch ``WsaClient.exe`` if not already running so ADB can connect."""
+    if is_wsa_running(runner):
+        logger.info("WsaClient.exe is already running.", source="adb_manager")
+        return True
+
+    wsa_client = _find_wsa_client_exe(wsa_dir)
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+        subprocess, "DETACHED_PROCESS", 0
+    )
+
+    if wsa_client is not None:
+        logger.info(
+            f"Launching WsaClient.exe from {wsa_client} to start Android subsystem...",
+            source="adb_manager",
+        )
+        try:
+            subprocess.Popen(
+                [str(wsa_client)],
+                cwd=str(wsa_client.parent),
+                creationflags=creationflags,
+            )
+            return True
+        except OSError as exc:
+            logger.warning(
+                f"Failed to launch WsaClient.exe directly: {exc}",
+                source="adb_manager",
+            )
+
+    logger.info("Attempting to launch WSA via wsa:// URI...", source="adb_manager")
+    try:
+        runner.run(
+            ["powershell", "-NoProfile", "-Command", "Start-Process 'wsa://'"],
+            timeout=10.0,
+            source="adb_manager",
+        )
+        return True
+    except CommandExecutionError as exc:
+        logger.warning(
+            f"Could not launch WSA automatically: {exc}",
+            source="adb_manager",
+        )
+        return False
+
+
 def connect_wsa(
     adb_path: Path,
     runner: CommandRunner,
@@ -78,8 +154,13 @@ def connect_wsa(
     max_attempts: int = 12,
     retry_delay: float = 5.0,
     cancel_event: Optional[threading.Event] = None,
+    launch_wsa: bool = True,
+    wsa_dir: Optional[Path] = None,
 ) -> None:
-    """Connect ADB to the running WSA instance with boot-time retries."""
+    """Launch WSA if needed and connect ADB with boot-time retries."""
+    if launch_wsa:
+        ensure_wsa_running(runner, logger, wsa_dir=wsa_dir)
+
     attempts = max(1, max_attempts)
     logger.info(
         f"Connecting ADB to WSA at {address} (up to {attempts} attempts)...",

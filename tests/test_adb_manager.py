@@ -13,6 +13,7 @@ from tinae.core.adb_manager import (
     AdbError,
     connect_wsa,
     ensure_platform_tools,
+    ensure_wsa_running,
     install_apk,
 )
 from tinae.core.logger import DualLogger
@@ -66,6 +67,7 @@ def test_connect_wsa_retries_until_device_ready(tmp_path: Path) -> None:
 
     runner = MagicMock()
     runner.run.side_effect = [
+        CommandResult(command=["tasklist"], returncode=0, stdout="WsaClient.exe 1234", stderr=""),
         CommandResult(command=["adb"], returncode=1, stdout="cannot connect", stderr=""),
         CommandResult(
             command=["adb"],
@@ -78,7 +80,7 @@ def test_connect_wsa_retries_until_device_ready(tmp_path: Path) -> None:
 
     connect_wsa(adb, runner, logger, max_attempts=3, retry_delay=0.01)
     logger.close()
-    assert runner.run.call_count == 3
+    assert runner.run.call_count == 4
 
 
 def test_install_apk_detects_adb_failure_output(tmp_path: Path) -> None:
@@ -100,3 +102,35 @@ def test_install_apk_detects_adb_failure_output(tmp_path: Path) -> None:
     with pytest.raises(AdbError):
         install_apk(adb, apk, runner, logger)
     logger.close()
+
+
+def test_ensure_wsa_running_launches_wsaclient_when_stopped(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """ensure_wsa_running launches WsaClient.exe if not already running."""
+    wsa_dir = tmp_path / "WSA"
+    client_dir = wsa_dir / "WsaClient"
+    client_dir.mkdir(parents=True)
+    wsa_client = client_dir / "WsaClient.exe"
+    wsa_client.write_bytes(b"stub")
+
+    runner = MagicMock()
+    runner.run.return_value = CommandResult(
+        command=["tasklist"],
+        returncode=0,
+        stdout="INFO: No tasks are running which match the specified criteria.",
+        stderr="",
+    )
+
+    popen_calls: list[list[str]] = []
+    monkeypatch.setattr(
+        "tinae.core.adb_manager.subprocess.Popen",
+        lambda cmd, **_kwargs: popen_calls.append(cmd),
+    )
+
+    logger = DualLogger(log_file=tmp_path / "wsa_launch.log")
+    launched = ensure_wsa_running(runner, logger, wsa_dir=wsa_dir)
+    logger.close()
+
+    assert launched is True
+    assert popen_calls == [[str(wsa_client)]]
