@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "language_name": "Español",
+    "language_code": "es"
+  },
+  "app": {
+    "title": "TINAE",
+    "subtitle": "This Is Not Android Emulator",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "Idioma"
+  },
+  "env": {
+    "section_title": "Entorno Detectado",
+    "os_label": "Sistema Operativo",
+    "arch_label": "Arquitectura",
+    "build_label": "Compilación de Windows",
+    "virtualization_label": "Virtualización",
+    "dism_label": "Características DISM",
+    "target_label": "Build Objetivo",
+    "manual_override_badge": "Selección Manual",
+    "status_ready": "El sistema está listo para instalar WSA.",
+    "status_missing_features": "Faltan características de Windows por activar; se habilitarán durante la instalación.",
+    "status_unsupported": "Entorno no compatible detectado. Usa la selección manual si lo necesitas.",
+    "override_button": "Seleccionar otra versión",
+    "override_dialog_title": "Seleccionar versión objetivo de Windows",
+    "override_reset": "Usar detección automática",
+    "enabled": "Activada",
+    "disabled": "Desactivada",
+    "unknown": "Desconocido"
+  },
+  "options": {
+    "section_title": "Variante de WSA y Apps Post-Instalación",
+    "include_gapps": "Incluir Google Play Store (GApps)",
+    "include_gapps_hint": "Descarga el release LTS de MustardChef/WSABuilds con Google Play Services en lugar de NoGApps.",
+    "post_install_title": "Post-instalación (se instalan vía ADB tras registrar WSA)",
+    "install_fdroid": "F-Droid (descarga oficial)",
+    "install_aurora": "Aurora Store (descarga oficial)",
+    "install_custom_apk": "Seleccionar .apk personalizado",
+    "select_apk_button": "Elegir .apk...",
+    "no_apk_selected": "Ningún APK personalizado seleccionado",
+    "custom_apk_disclaimer": "Los APK personalizados se instalan bajo tu propia responsabilidad."
+  },
+  "actions": {
+    "install_button": "Instalar",
+    "installing_button": "Instalando...",
+    "cancel_button": "Cancelar",
+    "open_logs_button": "Abrir Carpeta de Logs"
+  },
+  "console": {
+    "section_title": "Consola de Ejecución en Vivo",
+    "clear_button": "Limpiar"
+  },
+  "messages": {
+    "confirm_uac_required": "Se requieren permisos de administrador para activar características de Windows y registrar WSA.",
+    "reboot_required": "Se activaron características de Windows. Reinicia tu PC y vuelve a ejecutar TINAE para finalizar.",
+    "install_success": "La instalación de WSA se completó correctamente.",
+    "install_failed": "La instalación falló: {error}"
+  }
+}

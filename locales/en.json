@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "language_name": "English",
+    "language_code": "en"
+  },
+  "app": {
+    "title": "TINAE",
+    "subtitle": "This Is Not Android Emulator",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "Language"
+  },
+  "env": {
+    "section_title": "Detected Environment",
+    "os_label": "Operating System",
+    "arch_label": "Architecture",
+    "build_label": "Windows Build",
+    "virtualization_label": "Virtualization",
+    "dism_label": "DISM Features",
+    "target_label": "Target Build",
+    "manual_override_badge": "Manual Override",
+    "status_ready": "System ready for WSA installation.",
+    "status_missing_features": "Some Windows features are disabled and will be enabled during installation.",
+    "status_unsupported": "Unsupported environment detected. Use manual selection if needed.",
+    "override_button": "Select another version",
+    "override_dialog_title": "Select Target Windows Build",
+    "override_reset": "Use auto-detected",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "unknown": "Unknown"
+  },
+  "options": {
+    "section_title": "WSA Variant & Post-Install Apps",
+    "include_gapps": "Include Google Play Store (GApps)",
+    "include_gapps_hint": "Downloads the MustardChef/WSABuilds LTS release with Google Play Services instead of NoGApps.",
+    "post_install_title": "Post-Installation (installed via ADB after WSA registration)",
+    "install_fdroid": "F-Droid (official download)",
+    "install_aurora": "Aurora Store (official download)",
+    "install_custom_apk": "Select custom .apk",
+    "select_apk_button": "Browse .apk...",
+    "no_apk_selected": "No custom APK selected",
+    "custom_apk_disclaimer": "Custom APKs are installed at your own risk."
+  },
+  "actions": {
+    "install_button": "Install",
+    "installing_button": "Installing...",
+    "cancel_button": "Cancel",
+    "open_logs_button": "Open Logs Folder"
+  },
+  "console": {
+    "section_title": "Live Execution Console",
+    "clear_button": "Clear"
+  },
+  "messages": {
+    "confirm_uac_required": "Administrator privileges are required to enable Windows features and register WSA.",
+    "reboot_required": "Windows features were enabled. Please restart your PC and run TINAE again to finish.",
+    "install_success": "WSA installation completed successfully.",
+    "install_failed": "Installation failed: {error}"
+  }
+}

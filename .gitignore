@@ -5,3 +5,10 @@ venv/
 dist/
 build/
 *.spec
+*.exe
+*.7z
+*.zip
+assets/bin/
+logs/
+downloads/
+.pytest_cache/
