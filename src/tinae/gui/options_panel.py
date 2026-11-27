@@ -21,6 +21,9 @@ class OptionsPanel(ctk.CTkFrame):
         self._custom_apk_path: Optional[Path] = None
 
         self._gapps_var = ctk.BooleanVar(value=True)
+        self._assoc_apk_var = ctk.BooleanVar(value=True)
+        self._shortcuts_desktop_var = ctk.BooleanVar(value=True)
+        self._shortcuts_taskbar_var = ctk.BooleanVar(value=True)
         self._fdroid_var = ctk.BooleanVar(value=False)
         self._aurora_var = ctk.BooleanVar(value=False)
         self._custom_apk_var = ctk.BooleanVar(value=False)
@@ -60,6 +63,11 @@ class OptionsPanel(ctk.CTkFrame):
         stores_row = ctk.CTkFrame(self, fg_color="transparent")
         stores_row.grid(row=4, column=0, sticky="ew", padx=16, pady=(2, 4))
 
+        self._assoc_apk_checkbox = ctk.CTkCheckBox(
+            stores_row, text="", variable=self._assoc_apk_var
+        )
+        self._assoc_apk_checkbox.pack(side="left", padx=(0, 20))
+
         self._fdroid_checkbox = ctk.CTkCheckBox(
             stores_row, text="", variable=self._fdroid_var
         )
@@ -70,8 +78,21 @@ class OptionsPanel(ctk.CTkFrame):
         )
         self._aurora_checkbox.pack(side="left")
 
+        shortcuts_row = ctk.CTkFrame(self, fg_color="transparent")
+        shortcuts_row.grid(row=5, column=0, sticky="ew", padx=16, pady=(2, 4))
+
+        self._desktop_checkbox = ctk.CTkCheckBox(
+            shortcuts_row, text="", variable=self._shortcuts_desktop_var
+        )
+        self._desktop_checkbox.pack(side="left", padx=(0, 20))
+
+        self._taskbar_checkbox = ctk.CTkCheckBox(
+            shortcuts_row, text="", variable=self._shortcuts_taskbar_var
+        )
+        self._taskbar_checkbox.pack(side="left")
+
         apk_row = ctk.CTkFrame(self, fg_color="transparent")
-        apk_row.grid(row=5, column=0, sticky="ew", padx=16, pady=(4, 2))
+        apk_row.grid(row=6, column=0, sticky="ew", padx=16, pady=(4, 2))
         apk_row.grid_columnconfigure(2, weight=1)
 
         self._custom_checkbox = ctk.CTkCheckBox(
@@ -106,7 +127,7 @@ class OptionsPanel(ctk.CTkFrame):
             font=ctk.CTkFont(size=11),
             text_color=("gray45", "gray65"),
         )
-        self._disclaimer_label.grid(row=6, column=0, sticky="w", padx=42, pady=(0, 12))
+        self._disclaimer_label.grid(row=7, column=0, sticky="w", padx=42, pady=(0, 12))
 
         self.refresh_texts()
 
@@ -149,6 +170,9 @@ class OptionsPanel(ctk.CTkFrame):
         return InstallConfig(
             target=target,
             include_gapps=self._gapps_var.get(),
+            associate_apk_files=self._assoc_apk_var.get(),
+            add_shortcuts_desktop=self._shortcuts_desktop_var.get(),
+            add_shortcuts_taskbar=self._shortcuts_taskbar_var.get(),
             install_fdroid=self._fdroid_var.get(),
             install_aurora=self._aurora_var.get(),
             custom_apk_paths=custom_paths,
@@ -157,6 +181,9 @@ class OptionsPanel(ctk.CTkFrame):
     def apply_install_config(self, config: InstallConfig) -> None:
         """Populate UI checkboxes and custom APK path from a saved ``InstallConfig``."""
         self._gapps_var.set(config.include_gapps)
+        self._assoc_apk_var.set(config.associate_apk_files)
+        self._shortcuts_desktop_var.set(config.add_shortcuts_desktop)
+        self._shortcuts_taskbar_var.set(config.add_shortcuts_taskbar)
         self._fdroid_var.set(config.install_fdroid)
         self._aurora_var.set(config.install_aurora)
         if config.custom_apk_paths:
@@ -173,6 +200,9 @@ class OptionsPanel(ctk.CTkFrame):
         """Enable or disable option controls while installation runs."""
         state = "normal" if enabled else "disabled"
         self._gapps_checkbox.configure(state=state)
+        self._assoc_apk_checkbox.configure(state=state)
+        self._desktop_checkbox.configure(state=state)
+        self._taskbar_checkbox.configure(state=state)
         self._fdroid_checkbox.configure(state=state)
         self._aurora_checkbox.configure(state=state)
         self._custom_checkbox.configure(state=state)
@@ -187,6 +217,9 @@ class OptionsPanel(ctk.CTkFrame):
         self._gapps_checkbox.configure(text=self._i18n.t("options.include_gapps"))
         self._gapps_hint.configure(text=self._i18n.t("options.include_gapps_hint"))
         self._post_title.configure(text=self._i18n.t("options.post_install_title"))
+        self._assoc_apk_checkbox.configure(text=self._i18n.t("options.associate_apk_files"))
+        self._desktop_checkbox.configure(text=self._i18n.t("options.add_shortcuts_desktop"))
+        self._taskbar_checkbox.configure(text=self._i18n.t("options.add_shortcuts_taskbar"))
         self._fdroid_checkbox.configure(text=self._i18n.t("options.install_fdroid"))
         self._aurora_checkbox.configure(text=self._i18n.t("options.install_aurora"))
         self._custom_checkbox.configure(text=self._i18n.t("options.install_custom_apk"))

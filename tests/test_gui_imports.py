@@ -10,12 +10,14 @@ from tinae.core.paths import resource_path
 
 def test_gui_modules_import_cleanly() -> None:
     """All GUI modules and main entrypoint import without syntax or import errors."""
+    import tinae.gui.apk_installer_window  # noqa: F401
     import tinae.gui.app  # noqa: F401
     import tinae.gui.console_panel  # noqa: F401
     import tinae.gui.env_panel  # noqa: F401
     import tinae.gui.options_panel  # noqa: F401
     import tinae.gui.reboot_dialog  # noqa: F401
     import tinae.gui.top_bar  # noqa: F401
+    import tinae.gui.uninstall_dialog  # noqa: F401
     import tinae.main  # noqa: F401
 
 

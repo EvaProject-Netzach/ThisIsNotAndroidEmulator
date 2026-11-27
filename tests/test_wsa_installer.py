@@ -17,8 +17,12 @@ from tinae.core.wsa_installer import (
     WsaInstallError,
     ensure_dism_features,
     ensure_sideloading_enabled,
+    is_wsa_installed,
+    launch_wsa,
     register_wsa_package,
     stage_wsa_files,
+    strip_apk_file_association_from_manifest,
+    verify_wsa_registered,
 )
 
 
@@ -111,14 +115,102 @@ def test_stage_and_register_wsa_package(monkeypatch, tmp_path: Path) -> None:
     assert (persistent_dir / "WsaClient.exe").is_file()
 
     runner = MagicMock()
-    runner.run.return_value = CommandResult(
-        command=["powershell"], returncode=0, stdout="", stderr=""
-    )
+    runner.run.side_effect = [
+        CommandResult(command=["powershell"], returncode=0, stdout="", stderr=""),
+        CommandResult(
+            command=["powershell"],
+            returncode=0,
+            stdout="MicrosoftCorporationII.WindowsSubsystemForAndroid_2407.40000.4.0_x64__8wekyb3d8bbwe\n",
+            stderr="",
+        ),
+    ]
     register_wsa_package(staged, runner, logger)
     logger.close()
 
     sideload_spy.assert_called_once_with(logger)
-    ps_cmd = runner.run.call_args.args[0]
+    assert runner.run.call_count == 2
+    ps_cmd = runner.run.call_args_list[0].args[0]
     assert ps_cmd[0] == "powershell"
     assert "Add-AppxPackage -Register" in ps_cmd[-1]
     assert str(persistent_dir / "AppxManifest.xml") in ps_cmd[-1]
+
+
+def test_verify_wsa_registered_raises_when_missing(tmp_path: Path) -> None:
+    """verify_wsa_registered raises WsaInstallError if AppX package is absent."""
+    logger = DualLogger(log_file=tmp_path / "verify_fail.log")
+    runner = MagicMock()
+    runner.run.return_value = CommandResult(
+        command=["powershell"], returncode=0, stdout="\n", stderr=""
+    )
+
+    with pytest.raises(WsaInstallError):
+        verify_wsa_registered(runner, logger)
+    logger.close()
+
+
+def test_launch_wsa_invokes_startfile(monkeypatch, tmp_path: Path) -> None:
+    """launch_wsa opens wsa:// via os.startfile."""
+    started: list[str] = []
+    monkeypatch.setattr(wsa_installer.os, "startfile", started.append, raising=False)
+
+    logger = DualLogger(log_file=tmp_path / "launch.log")
+    assert launch_wsa(logger) is True
+    logger.close()
+    assert started == ["wsa://"]
+
+
+def test_is_wsa_installed_checks_package_presence(tmp_path: Path) -> None:
+    """is_wsa_installed returns True when PackageFullName is non-empty."""
+    logger = DualLogger(log_file=tmp_path / "check_wsa.log")
+    runner = MagicMock()
+    runner.run.side_effect = [
+        CommandResult(
+            command=["powershell"],
+            returncode=0,
+            stdout="MicrosoftCorporationII.WindowsSubsystemForAndroid_2407_x64\n",
+            stderr="",
+        ),
+        CommandResult(command=["powershell"], returncode=0, stdout="\n", stderr=""),
+    ]
+
+    assert is_wsa_installed(runner, logger) is True
+    assert is_wsa_installed(runner, logger) is False
+    logger.close()
+
+
+def test_strip_apk_file_association_preserves_protocols(tmp_path: Path) -> None:
+    """strip_apk_file_association_from_manifest removes .apk but keeps wsa://."""
+    manifest = tmp_path / "AppxManifest.xml"
+    manifest.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" '
+        'xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10">\n'
+        "  <Applications>\n"
+        '    <Application Id="App">\n'
+        "      <Extensions>\n"
+        '        <uap:Extension Category="windows.fileTypeAssociation">\n'
+        '          <uap:FileTypeAssociation Name="apk">\n'
+        "            <uap:SupportedFileTypes>\n"
+        "              <uap:FileType>.apk</uap:FileType>\n"
+        "            </uap:SupportedFileTypes>\n"
+        "          </uap:FileTypeAssociation>\n"
+        "        </uap:Extension>\n"
+        '        <uap:Extension Category="windows.protocol">\n'
+        '          <uap:Protocol Name="wsa" />\n'
+        "        </uap:Extension>\n"
+        "      </Extensions>\n"
+        "    </Application>\n"
+        "  </Applications>\n"
+        "</Package>\n",
+        encoding="utf-8",
+    )
+
+    logger = DualLogger(log_file=tmp_path / "manifest.log")
+    removed = strip_apk_file_association_from_manifest(manifest, logger)
+    logger.close()
+
+    updated = manifest.read_text(encoding="utf-8")
+    assert removed is True
+    assert "windows.fileTypeAssociation" not in updated
+    assert ".apk" not in updated
+    assert 'Name="wsa"' in updated

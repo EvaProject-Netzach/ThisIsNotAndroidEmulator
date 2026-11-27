@@ -1,24 +1,22 @@
-"""Auto-resume state persistence and Windows Task Scheduler integration."""
+"""Passive auto-resume state persistence and reboot helper (no Task Scheduler)."""
 
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from typing import Optional
 
 from .logger import DualLogger
 from .models import InstallConfig, TargetPlatform
-from .paths import get_app_data_dir, is_frozen
+from .paths import get_app_data_dir
 from .runner import CommandExecutionError, CommandRunner
 
 RESUME_STATE_FILENAME = "resume_state.json"
-RESUME_TASK_NAME = "TINAE_AutoResume"
 REBOOT_REASON = "TINAE: Restarting to enable Windows virtualization features"
 
 
 class ResumeManagerError(RuntimeError):
-    """Raised when scheduling auto-resume or triggering reboot fails."""
+    """Raised when triggering a system reboot fails."""
 
 
 def get_resume_state_path(base_dir: Optional[Path] = None) -> Path:
@@ -26,6 +24,12 @@ def get_resume_state_path(base_dir: Optional[Path] = None) -> Path:
     root = base_dir if base_dir is not None else get_app_data_dir()
     root.mkdir(parents=True, exist_ok=True)
     return root / RESUME_STATE_FILENAME
+
+
+def has_resume_state(*, state_path: Optional[Path] = None) -> bool:
+    """Return True if ``resume_state.json`` exists on disk."""
+    target_path = state_path if state_path is not None else get_resume_state_path()
+    return target_path.is_file()
 
 
 def save_resume_state(
@@ -41,6 +45,9 @@ def save_resume_state(
     payload = {
         "target": config.target.value,
         "include_gapps": config.include_gapps,
+        "associate_apk_files": config.associate_apk_files,
+        "add_shortcuts_desktop": config.add_shortcuts_desktop,
+        "add_shortcuts_taskbar": config.add_shortcuts_taskbar,
         "install_fdroid": config.install_fdroid,
         "install_aurora": config.install_aurora,
         "custom_apk_paths": [str(p) for p in config.custom_apk_paths],
@@ -49,7 +56,7 @@ def save_resume_state(
     target_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     if logger is not None:
-        logger.info(f"Saved auto-resume state to {target_path}.", source="resume_manager")
+        logger.info(f"Saved resume state to {target_path}.", source="resume_manager")
     return target_path
 
 
@@ -69,6 +76,9 @@ def load_resume_state(
         return InstallConfig(
             target=TargetPlatform(data["target"]),
             include_gapps=bool(data.get("include_gapps", True)),
+            associate_apk_files=bool(data.get("associate_apk_files", True)),
+            add_shortcuts_desktop=bool(data.get("add_shortcuts_desktop", True)),
+            add_shortcuts_taskbar=bool(data.get("add_shortcuts_taskbar", True)),
             install_fdroid=bool(data.get("install_fdroid", False)),
             install_aurora=bool(data.get("install_aurora", False)),
             custom_apk_paths=[Path(p) for p in data.get("custom_apk_paths", [])],
@@ -95,74 +105,15 @@ def clear_resume_state(
         logger.info(f"Cleared resume state {target_path}.", source="resume_manager")
 
 
-def build_resume_command() -> str:
-    """Build the command string used by Task Scheduler to relaunch TINAE."""
-    if is_frozen():
-        return f'"{sys.executable}" --resume'
-    return f'"{sys.executable}" -m tinae.main --resume'
-
-
-def register_resume_task(
-    runner: CommandRunner,
-    logger: DualLogger,
+def consume_resume_state(
     *,
-    task_name: str = RESUME_TASK_NAME,
-    command: Optional[str] = None,
-) -> None:
-    """Register a one-time ONLOGON Task Scheduler job with highest privileges."""
-    task_cmd = command if command is not None else build_resume_command()
-    logger.info(
-        f"Registering Windows Task Scheduler job '{task_name}'...",
-        source="resume_manager",
-    )
-    try:
-        runner.run(
-            [
-                "schtasks",
-                "/Create",
-                "/TN",
-                task_name,
-                "/TR",
-                task_cmd,
-                "/SC",
-                "ONLOGON",
-                "/RL",
-                "HIGHEST",
-                "/F",
-            ],
-            timeout=20.0,
-            source="resume_manager",
-            check=True,
-        )
-    except CommandExecutionError as exc:
-        raise ResumeManagerError(
-            f"Failed to register auto-resume scheduled task: {exc}"
-        ) from exc
-
-
-def delete_resume_task(
-    runner: CommandRunner,
-    logger: DualLogger,
-    *,
-    task_name: str = RESUME_TASK_NAME,
-) -> None:
-    """Delete the auto-resume Task Scheduler job if it exists."""
-    try:
-        result = runner.run(
-            ["schtasks", "/Delete", "/TN", task_name, "/F"],
-            timeout=20.0,
-            source="resume_manager",
-        )
-        if result.succeeded:
-            logger.info(
-                f"Removed scheduled task '{task_name}'.",
-                source="resume_manager",
-            )
-    except CommandExecutionError as exc:
-        logger.warning(
-            f"Could not delete scheduled task '{task_name}': {exc}",
-            source="resume_manager",
-        )
+    state_path: Optional[Path] = None,
+    logger: Optional[DualLogger] = None,
+) -> Optional[InstallConfig]:
+    """Load saved resume state and immediately remove ``resume_state.json``."""
+    config = load_resume_state(state_path=state_path, logger=logger)
+    clear_resume_state(state_path=state_path, logger=logger)
+    return config
 
 
 def trigger_system_reboot(
@@ -192,31 +143,3 @@ def trigger_system_reboot(
         )
     except CommandExecutionError as exc:
         raise ResumeManagerError(f"Failed to trigger system reboot: {exc}") from exc
-
-
-def schedule_auto_resume(
-    config: InstallConfig,
-    runner: CommandRunner,
-    logger: DualLogger,
-    *,
-    state_path: Optional[Path] = None,
-    task_name: str = RESUME_TASK_NAME,
-) -> Path:
-    """Persist ``InstallConfig`` and register the ONLOGON resume task."""
-    saved_path = save_resume_state(config, state_path=state_path, logger=logger)
-    register_resume_task(runner, logger, task_name=task_name)
-    return saved_path
-
-
-def consume_resume_state(
-    runner: CommandRunner,
-    logger: DualLogger,
-    *,
-    state_path: Optional[Path] = None,
-    task_name: str = RESUME_TASK_NAME,
-) -> Optional[InstallConfig]:
-    """Load saved resume state and immediately clean up task and state file."""
-    config = load_resume_state(state_path=state_path, logger=logger)
-    delete_resume_task(runner, logger, task_name=task_name)
-    clear_resume_state(state_path=state_path, logger=logger)
-    return config

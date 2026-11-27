@@ -18,11 +18,17 @@ from .logger import DualLogger
 from .models import InstallConfig
 from .paths import get_app_data_dir, get_downloads_dir
 from .runner import CommandRunner
-from .store_manager import deploy_post_install_apps
+from .shortcut_manager import (
+    AppShortcutTarget,
+    create_app_shortcuts,
+    list_third_party_packages,
+)
+from .store_manager import deploy_post_install_apps, register_apk_association
 from .system_check import inspect_system
 from .wsa_installer import (
     ensure_dism_features,
     get_wsa_install_dir,
+    launch_wsa,
     register_wsa_package,
     stage_wsa_files,
 )
@@ -250,7 +256,13 @@ class InstallOrchestrator:
             emit(InstallStage.REGISTER_WSA, "Registering WSA package...")
             register_wsa_package(staged_dir, self._runner, self._logger)
 
+            if config.associate_apk_files:
+                self._check_cancelled()
+                emit(InstallStage.INSTALL_APPS, "Registering .apk file association...")
+                register_apk_association(self._logger)
+
             installed_apks: list[Path] = []
+            discovered_custom_targets: list[AppShortcutTarget] = []
             if config.requires_adb:
                 self._check_cancelled()
                 emit(InstallStage.SETUP_ADB, "Setting up Android Platform Tools...")
@@ -272,6 +284,12 @@ class InstallOrchestrator:
                     wsa_dir=staged_dir,
                 )
 
+                before_pkgs = (
+                    list_third_party_packages(adb_path, self._runner)
+                    if config.custom_apk_paths
+                    else set()
+                )
+
                 self._check_cancelled()
                 emit(InstallStage.INSTALL_APPS, "Installing selected Android apps...")
                 installed_apks = deploy_post_install_apps(
@@ -284,6 +302,36 @@ class InstallOrchestrator:
                     cancel_event=self._cancel_event,
                 )
 
+                if config.custom_apk_paths:
+                    after_pkgs = list_third_party_packages(adb_path, self._runner)
+                    new_pkgs = sorted(
+                        after_pkgs
+                        - before_pkgs
+                        - {"org.fdroid.fdroid", "com.aurora.store"}
+                    )
+                    for idx, pkg in enumerate(new_pkgs):
+                        label = (
+                            config.custom_apk_paths[idx].stem
+                            if idx < len(config.custom_apk_paths)
+                            else pkg
+                        )
+                        discovered_custom_targets.append(
+                            AppShortcutTarget(display_name=label, package_name=pkg)
+                        )
+
+            if config.add_shortcuts_desktop or config.add_shortcuts_taskbar:
+                self._check_cancelled()
+                emit(InstallStage.INSTALL_APPS, "Creating Desktop/Taskbar shortcuts...")
+                create_app_shortcuts(
+                    config,
+                    self._runner,
+                    self._logger,
+                    wsa_dir=staged_dir,
+                    app_data_dir=base_work_dir,
+                    discovered_custom_packages=discovered_custom_targets,
+                )
+
+            launch_wsa(self._logger)
             emit(InstallStage.COMPLETED, "WSA installation completed.", percent=100.0)
             result = OrchestratorResult(
                 success=True,

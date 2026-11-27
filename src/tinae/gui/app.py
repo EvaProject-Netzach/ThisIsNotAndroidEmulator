@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import queue
 import threading
+from dataclasses import dataclass
 from tkinter import messagebox
 from typing import Optional
 
@@ -16,24 +17,43 @@ from tinae.core.models import InstallConfig, LogRecord, SystemInfo
 from tinae.core.orchestrator import (
     InstallOrchestrator,
     InstallProgress,
+    InstallStage,
     OrchestratorResult,
 )
 from tinae.core.paths import get_logs_dir, resource_path
 from tinae.core.resume_manager import (
     ResumeManagerError,
-    consume_resume_state,
-    schedule_auto_resume,
+    clear_resume_state,
+    load_resume_state,
+    save_resume_state,
     trigger_system_reboot,
 )
 from tinae.core.runner import CommandRunner
+from tinae.core.status_inspector import (
+    InstallationState,
+    InstallationStatusReport,
+    inspect_installation_status,
+)
 from tinae.core.system_check import inspect_system
+from tinae.core.uninstaller import UninstallResult, run_uninstall
+from tinae.core.wsa_installer import launch_wsa
 from tinae.gui.console_panel import ConsolePanel
 from tinae.gui.env_panel import EnvPanel
 from tinae.gui.options_panel import OptionsPanel
 from tinae.gui.reboot_dialog import RebootDialog
 from tinae.gui.top_bar import TopBar
+from tinae.gui.uninstall_dialog import UninstallDialog
 
 POLL_INTERVAL_MS = 80
+
+
+@dataclass(frozen=True)
+class _StartupCheckResult:
+    """Bundled startup environment, status report, and resume state."""
+
+    system_info: SystemInfo
+    status_report: InstallationStatusReport
+    resume_config: Optional[InstallConfig]
 
 
 class TinaeApp(ctk.CTk):
@@ -55,8 +75,8 @@ class TinaeApp(ctk.CTk):
         self._logger.attach_queue(self._log_queue)
 
         self.title(f"{self._i18n.t('app.title')} — {self._i18n.t('app.subtitle')}")
-        self.geometry("900x760")
-        self.minsize(780, 660)
+        self.geometry("960x820")
+        self.minsize(840, 720)
 
         icon_path = resource_path("assets/icons/tinae.ico")
         if icon_path.is_file():
@@ -85,37 +105,76 @@ class TinaeApp(ctk.CTk):
             self,
             self._i18n,
             on_install=self._start_install,
+            on_continue=self._continue_install,
             on_cancel=self._cancel_install,
+            on_uninstall=self._start_uninstall,
+            on_verify=self._verify_installation,
             on_open_logs=self._open_logs_folder,
+            on_launch_wsa=self._launch_wsa,
         )
         self._console_panel.grid(row=3, column=0, sticky="nsew", padx=16, pady=(6, 14))
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(POLL_INTERVAL_MS, self._poll_queues)
         self._run_initial_system_check()
-        if resume:
-            self._handle_auto_resume()
-
-    def _handle_auto_resume(self) -> None:
-        """Consume saved resume state and auto-start installation if present."""
-        saved_config = consume_resume_state(self._runner, self._logger)
-        if saved_config is None:
-            return
-        self._env_panel.set_selected_target(saved_config.target)
-        self._options_panel.apply_install_config(saved_config)
-        self._logger.info(
-            "Resuming WSA installation automatically after system restart...",
-            source="gui",
-        )
-        self.after(250, self._start_install)
 
     def _run_initial_system_check(self) -> None:
-        """Run ``inspect_system`` off the UI thread at startup."""
+        """Run ``inspect_system``, status inspection, and resume check off the UI thread."""
+        self._console_panel.set_status_state(InstallationState.CALCULATING)
+
         def worker() -> None:
-            info = inspect_system(self._logger)
-            self._event_queue.put(info)
+            info = inspect_system(self._logger, runner=self._runner)
+            report = inspect_installation_status(self._logger, runner=self._runner)
+            resume_cfg = load_resume_state(logger=self._logger)
+            self._event_queue.put(
+                _StartupCheckResult(
+                    system_info=info,
+                    status_report=report,
+                    resume_config=resume_cfg,
+                )
+            )
 
         threading.Thread(target=worker, name="tinae-sys-check", daemon=True).start()
+
+    def _verify_installation(self) -> None:
+        """Run real system status inspection on demand and log each check."""
+        self._console_panel.set_status_state(InstallationState.VERIFYING)
+
+        def worker() -> None:
+            report = inspect_installation_status(self._logger, runner=self._runner)
+            for item in report.checks:
+                mark = "OK" if item.ok else "MISSING"
+                self._logger.info(
+                    f"[Verify] {item.name}: {mark} ({item.detail})",
+                    source="status_inspector",
+                )
+            self._event_queue.put(report)
+
+        threading.Thread(target=worker, name="tinae-verify", daemon=True).start()
+
+    def _handle_startup_check(self, startup: _StartupCheckResult) -> None:
+        """Apply the 3 install button states and bottom banner from startup inspection."""
+        self._env_panel.set_system_info(startup.system_info)
+        self._console_panel.set_status_report(startup.status_report)
+        dism_ready = startup.status_report.dism_ready
+
+        if startup.status_report.wsa_installed:
+            self._console_panel.set_install_state("already_installed")
+        elif startup.resume_config is not None and dism_ready:
+            self._env_panel.set_selected_target(startup.resume_config.target)
+            self._options_panel.apply_install_config(startup.resume_config)
+            self._console_panel.set_install_state("resume_pending")
+            self._logger.info(
+                "Saved post-reboot options restored. Click 'Continue and Finish' to complete installation.",
+                source="gui",
+            )
+        else:
+            self._console_panel.set_install_state("ready")
+
+    def _continue_install(self) -> None:
+        """Clear saved resume state and continue installation after reboot."""
+        clear_resume_state(logger=self._logger)
+        self._start_install()
 
     def _on_language_changed(self, _code: str) -> None:
         """Propagate language changes across every GUI panel."""
@@ -148,11 +207,48 @@ class TinaeApp(ctk.CTk):
         """Signal cooperative cancellation to the active orchestrator."""
         self._orchestrator.cancel()
 
+    def _start_uninstall(self) -> None:
+        """Confirm with the user and run uninstallation on a background thread."""
+        if self._orchestrator.is_running:
+            return
+
+        dialog = UninstallDialog(self, self._i18n)
+        self.wait_window(dialog)
+        decision = dialog.result
+        if not decision.confirmed:
+            return
+
+        self._env_panel.set_controls_enabled(False)
+        self._options_panel.set_controls_enabled(False)
+        self._console_panel.set_running(True, uninstalling=True)
+
+        def on_progress(msg: str, pct: Optional[float]) -> None:
+            self._event_queue.put(
+                InstallProgress(stage=InstallStage.IDLE, message=msg, percent=pct)
+            )
+
+        def worker() -> None:
+            res = run_uninstall(
+                self._logger,
+                revert_system_features=decision.revert_system_features,
+                runner=self._runner,
+                on_progress=on_progress,
+            )
+            self._event_queue.put(res)
+
+        threading.Thread(
+            target=worker, name="tinae-uninstall-worker", daemon=True
+        ).start()
+
     def _open_logs_folder(self) -> None:
         """Open ``%LOCALAPPDATA%\\TINAE\\logs`` in Windows Explorer."""
         logs_dir = get_logs_dir()
         if hasattr(os, "startfile"):
             os.startfile(str(logs_dir))  # type: ignore[attr-defined]
+
+    def _launch_wsa(self) -> None:
+        """Launch WSA via ``wsa://`` URI."""
+        launch_wsa(self._logger)
 
     def _poll_queues(self) -> None:
         """Drain log and orchestrator event queues on the main Tk thread."""
@@ -169,12 +265,20 @@ class TinaeApp(ctk.CTk):
             except queue.Empty:
                 break
 
-            if isinstance(event, SystemInfo):
+            if isinstance(event, _StartupCheckResult):
+                self._handle_startup_check(event)
+            elif isinstance(event, InstallationStatusReport):
+                self._console_panel.set_status_report(event)
+                if event.wsa_installed:
+                    self._console_panel.set_install_state("already_installed")
+            elif isinstance(event, SystemInfo):
                 self._env_panel.set_system_info(event)
             elif isinstance(event, InstallProgress):
                 self._console_panel.set_progress(event)
             elif isinstance(event, OrchestratorResult):
                 self._handle_completion(event)
+            elif isinstance(event, UninstallResult):
+                self._handle_uninstall_completion(event)
 
         self.after(POLL_INTERVAL_MS, self._poll_queues)
 
@@ -192,14 +296,7 @@ class TinaeApp(ctk.CTk):
             if (
                 decision.auto_resume or decision.restart_now
             ) and self._last_install_config is not None:
-                try:
-                    schedule_auto_resume(
-                        self._last_install_config,
-                        self._runner,
-                        self._logger,
-                    )
-                except ResumeManagerError as exc:
-                    messagebox.showerror(self._i18n.t("app.title"), str(exc))
+                save_resume_state(self._last_install_config, logger=self._logger)
 
             if decision.restart_now:
                 try:
@@ -207,14 +304,47 @@ class TinaeApp(ctk.CTk):
                 except ResumeManagerError as exc:
                     messagebox.showerror(self._i18n.t("app.title"), str(exc))
         elif result.success:
+            self._console_panel.set_install_state("already_installed")
+            self._verify_installation()
             messagebox.showinfo(
                 self._i18n.t("app.title"),
                 self._i18n.t("messages.install_success"),
             )
         elif not result.cancelled:
+            self._verify_installation()
             messagebox.showerror(
                 self._i18n.t("app.title"),
                 self._i18n.t("messages.install_failed", error=result.error or "Unknown"),
+            )
+
+    def _handle_uninstall_completion(self, result: UninstallResult) -> None:
+        """Re-enable controls and prompt for reboot if DISM features were reverted."""
+        self._env_panel.set_controls_enabled(True)
+        self._options_panel.set_controls_enabled(True)
+        self._console_panel.set_running(False)
+        self._console_panel.set_wsa_ready(False)
+        self._verify_installation()
+
+        if result.reboot_required:
+            dialog = RebootDialog(self, self._i18n)
+            self.wait_window(dialog)
+            if dialog.result.restart_now:
+                try:
+                    trigger_system_reboot(self._runner, self._logger)
+                except ResumeManagerError as exc:
+                    messagebox.showerror(self._i18n.t("app.title"), str(exc))
+        elif result.success:
+            self._console_panel.set_install_state("ready")
+            messagebox.showinfo(
+                self._i18n.t("app.title"),
+                self._i18n.t("messages.uninstall_success"),
+            )
+        else:
+            messagebox.showerror(
+                self._i18n.t("app.title"),
+                self._i18n.t(
+                    "messages.uninstall_failed", error=result.error or "Unknown"
+                ),
             )
 
     def _on_close(self) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Optional
 import requests
 
 from .downloader import ProgressCallback, download_file
-from .extractor import extract_zip
+from .extractor import ExtractionError, extract_zip
 from .logger import DualLogger
 from .paths import get_app_data_dir, get_downloads_dir, get_tools_dir
 from .runner import CommandExecutionError, CommandRunner
@@ -217,9 +218,13 @@ def install_apk(
     *,
     address: str = DEFAULT_WSA_ADB_ADDRESS,
 ) -> None:
-    """Install a single ``.apk`` file into WSA via ADB."""
+    """Install a ``.apk`` or ``.xapk`` bundle into WSA via ADB."""
     if not apk_path.is_file():
         raise AdbError(f"APK file not found: {apk_path}")
+
+    if apk_path.suffix.lower() == ".xapk":
+        install_xapk(adb_path, apk_path, runner, logger, address=address)
+        return
 
     logger.info(f"Installing APK via ADB: {apk_path.name}...", source="adb_manager")
     try:
@@ -238,3 +243,83 @@ def install_apk(
         )
 
     logger.info(f"Installed {apk_path.name} successfully.", source="adb_manager")
+
+
+def install_xapk(
+    adb_path: Path,
+    xapk_path: Path,
+    runner: CommandRunner,
+    logger: DualLogger,
+    *,
+    address: str = DEFAULT_WSA_ADB_ADDRESS,
+) -> None:
+    """Extract an ``.xapk`` archive, push any OBB data, and run ``install-multiple``."""
+    logger.info(f"Installing XAPK bundle via ADB: {xapk_path.name}...", source="adb_manager")
+
+    with tempfile.TemporaryDirectory(prefix="tinae_xapk_") as tmp_dir_str:
+        temp_dir = Path(tmp_dir_str)
+        try:
+            extract_zip(xapk_path, temp_dir, logger)
+        except ExtractionError as exc:
+            raise AdbError(f"Failed to extract XAPK {xapk_path.name}: {exc}") from exc
+
+        obb_root = temp_dir / "Android" / "obb"
+        if obb_root.is_dir():
+            for pkg_obb_dir in sorted(obb_root.iterdir()):
+                if pkg_obb_dir.is_dir():
+                    logger.info(
+                        f"Pushing OBB data for {pkg_obb_dir.name}...",
+                        source="adb_manager",
+                    )
+                    try:
+                        runner.run(
+                            [
+                                str(adb_path),
+                                "-s",
+                                address,
+                                "push",
+                                str(pkg_obb_dir),
+                                "/sdcard/Android/obb/",
+                            ],
+                            timeout=180.0,
+                            source="adb_manager",
+                            check=True,
+                        )
+                    except CommandExecutionError as exc:
+                        raise AdbError(
+                            f"ADB failed pushing OBB {pkg_obb_dir.name}: {exc}"
+                        ) from exc
+
+        apk_files = sorted(temp_dir.rglob("*.apk"))
+        if not apk_files:
+            raise AdbError(f"No .apk files found inside XAPK bundle: {xapk_path.name}")
+
+        logger.info(
+            f"Installing {len(apk_files)} APK(s) from {xapk_path.name} via install-multiple...",
+            source="adb_manager",
+        )
+        try:
+            result = runner.run(
+                [
+                    str(adb_path),
+                    "-s",
+                    address,
+                    "install-multiple",
+                    "-r",
+                    *(str(p) for p in apk_files),
+                ],
+                timeout=180.0,
+                source="adb_manager",
+                check=True,
+            )
+        except CommandExecutionError as exc:
+            raise AdbError(
+                f"ADB install-multiple failed for {xapk_path.name}: {exc}"
+            ) from exc
+
+        if "failure" in result.stdout.lower():
+            raise AdbError(
+                f"ADB reported installation failure for {xapk_path.name}: {result.stdout.strip()}"
+            )
+
+    logger.info(f"Installed {xapk_path.name} successfully.", source="adb_manager")

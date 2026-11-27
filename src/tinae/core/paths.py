@@ -10,20 +10,28 @@ APP_DIR_NAME = "TINAE"
 
 
 def is_frozen() -> bool:
-    """Return True when running inside a PyInstaller frozen executable."""
-    return bool(getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"))
+    """Return True when running inside a PyInstaller or Nuitka frozen executable."""
+    return bool(
+        (getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"))
+        or "__compiled__" in globals()
+    )
 
 
 def get_bundle_root() -> Path:
     """Return the root directory containing bundled read-only resources.
 
-    In a PyInstaller ``--onefile`` executable, this returns ``sys._MEIPASS``.
-    In local development, this returns the repository root directory.
+    Supports PyInstaller (``sys._MEIPASS``), Nuitka onefile extraction root,
+    and local development (repository root).
     """
-    if is_frozen():
+    if hasattr(sys, "_MEIPASS"):
         return Path(getattr(sys, "_MEIPASS"))
-    # src/tinae/core/paths.py -> parents[3] is repository root
-    return Path(__file__).resolve().parents[3]
+    resolved = Path(__file__).resolve()
+    for idx in (2, 3):
+        if len(resolved.parents) > idx:
+            candidate = resolved.parents[idx]
+            if (candidate / "locales").is_dir():
+                return candidate
+    return resolved.parents[3]
 
 
 def resource_path(relative_path: str | Path) -> Path:

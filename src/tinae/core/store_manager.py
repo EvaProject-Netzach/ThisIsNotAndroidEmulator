@@ -1,7 +1,11 @@
-"""Post-installation APK queue management for F-Droid, Aurora Store, and custom APKs."""
+"""Post-installation APK queue management and native .apk/.xapk file association."""
 
 from __future__ import annotations
 
+import ctypes
+import os
+import shutil
+import sys
 import threading
 from pathlib import Path
 from typing import Optional
@@ -12,17 +16,195 @@ from .adb_manager import DEFAULT_WSA_ADB_ADDRESS, install_apk
 from .downloader import download_file
 from .logger import DualLogger
 from .models import InstallConfig
-from .paths import get_downloads_dir
+from .paths import get_app_data_dir, get_downloads_dir
 from .runner import CommandRunner
+
+try:
+    import winreg  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - non-Windows platforms
+    winreg = None  # type: ignore[assignment]
 
 FDROID_APK_URL = "https://f-droid.org/F-Droid.apk"
 AURORA_RELEASES_API_URL = (
     "https://gitlab.com/api/v4/projects/AuroraOSS%2FAuroraStore/releases"
 )
+APK_PROGID = "TINAE.apk"
+APK_EXTENSIONS = (".apk", ".xapk")
+EXPLORER_FILE_EXTS_BASE = r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts"
+SHCNE_ASSOCCHANGED = 0x08000000
+SHCNF_IDLIST = 0x0000
 
 
 class StoreManagerError(RuntimeError):
-    """Raised when fetching official store APKs or deploying them fails."""
+    """Raised when fetching official store APKs, associating .apk/.xapk, or deploying fails."""
+
+
+def get_running_executable_path() -> Path:
+    """Return the real outer executable path (safe under Nuitka --onefile)."""
+    raw = os.environ.get("NUITKA_ONEFILE_BINARY") or os.path.abspath(sys.argv[0])
+    return Path(raw).resolve()
+
+
+def ensure_persistent_executable(
+    logger: DualLogger,
+    *,
+    target_dir: Optional[Path] = None,
+    source_exe: Optional[Path] = None,
+) -> Path:
+    """Copy the running ``TINAE.exe`` to ``%LOCALAPPDATA%\\TINAE\\TINAE.exe``."""
+    app_dir = target_dir if target_dir is not None else get_app_data_dir()
+    app_dir.mkdir(parents=True, exist_ok=True)
+    dest_exe = (app_dir / "TINAE.exe").resolve()
+
+    src_exe = source_exe.resolve() if source_exe is not None else get_running_executable_path()
+    if src_exe.is_file() and src_exe.suffix.lower() == ".exe" and src_exe != dest_exe:
+        try:
+            shutil.copy2(src_exe, dest_exe)
+            logger.info(
+                f"Copied TINAE executable to persistent path {dest_exe}.",
+                source="store_manager",
+            )
+        except OSError as exc:
+            logger.warning(
+                f"Could not copy TINAE.exe to {dest_exe}: {exc}",
+                source="store_manager",
+            )
+            return src_exe
+    elif not dest_exe.is_file():
+        return src_exe
+
+    return dest_exe
+
+
+def _notify_shell_assoc_changed() -> None:
+    """Notify Windows Explorer to refresh file associations and icons immediately."""
+    if os.name != "nt":
+        return
+    try:
+        ctypes.windll.shell32.SHChangeNotify(
+            SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None
+        )
+    except (AttributeError, OSError):
+        pass
+
+
+def _delete_registry_tree(hive: object, subkey: str) -> None:
+    """Recursively delete a registry key and its subkeys if present."""
+    if winreg is None:
+        return
+    try:
+        with winreg.OpenKey(hive, subkey, 0, winreg.KEY_READ) as key:
+            while True:
+                try:
+                    child = winreg.EnumKey(key, 0)
+                    _delete_registry_tree(hive, f"{subkey}\\{child}")
+                except OSError:
+                    break
+    except OSError:
+        return
+    try:
+        winreg.DeleteKey(hive, subkey)
+    except OSError:
+        pass
+
+
+def _clear_competing_file_exts(ext: str) -> None:
+    """Remove OpenWithProgids, OpenWithList, and UserChoice for ``ext``."""
+    if winreg is None:
+        return
+    base = rf"{EXPLORER_FILE_EXTS_BASE}\{ext}"
+    for sub in ("OpenWithProgids", "OpenWithList", "UserChoice"):
+        _delete_registry_tree(winreg.HKEY_CURRENT_USER, rf"{base}\{sub}")
+
+
+def register_apk_association(
+    logger: DualLogger,
+    *,
+    command: Optional[str] = None,
+    target_dir: Optional[Path] = None,
+    source_exe: Optional[Path] = None,
+) -> None:
+    """Associate ``.apk`` and ``.xapk`` with TINAE in ``HKCU\\Software\\Classes``."""
+    if winreg is None:
+        logger.warning(
+            "winreg unavailable; skipping .apk/.xapk file association.",
+            source="store_manager",
+        )
+        return
+
+    persistent_exe = ensure_persistent_executable(
+        logger, target_dir=target_dir, source_exe=source_exe
+    )
+    open_cmd = command if command is not None else f'"{persistent_exe}" --install-apk "%1"'
+    icon_value = f"{persistent_exe},0"
+
+    logger.info(
+        "Registering .apk and .xapk file associations in HKCU\\Software\\Classes...",
+        source="store_manager",
+    )
+    try:
+        for ext in APK_EXTENSIONS:
+            with winreg.CreateKeyEx(
+                winreg.HKEY_CURRENT_USER,
+                rf"Software\Classes\{ext}",
+                0,
+                winreg.KEY_SET_VALUE,
+            ) as ext_key:
+                winreg.SetValueEx(ext_key, "", 0, winreg.REG_SZ, APK_PROGID)
+            _clear_competing_file_exts(ext)
+
+        with winreg.CreateKeyEx(
+            winreg.HKEY_CURRENT_USER,
+            rf"Software\Classes\{APK_PROGID}",
+            0,
+            winreg.KEY_SET_VALUE,
+        ) as prog_key:
+            winreg.SetValueEx(
+                prog_key, "", 0, winreg.REG_SZ, "Android Application Package"
+            )
+
+        with winreg.CreateKeyEx(
+            winreg.HKEY_CURRENT_USER,
+            rf"Software\Classes\{APK_PROGID}\DefaultIcon",
+            0,
+            winreg.KEY_SET_VALUE,
+        ) as icon_key:
+            winreg.SetValueEx(icon_key, "", 0, winreg.REG_SZ, icon_value)
+
+        with winreg.CreateKeyEx(
+            winreg.HKEY_CURRENT_USER,
+            rf"Software\Classes\{APK_PROGID}\shell\open\command",
+            0,
+            winreg.KEY_SET_VALUE,
+        ) as cmd_key:
+            winreg.SetValueEx(cmd_key, "", 0, winreg.REG_SZ, open_cmd)
+    except OSError as exc:
+        raise StoreManagerError(
+            f"Failed to register .apk/.xapk file association: {exc}"
+        ) from exc
+
+    _notify_shell_assoc_changed()
+    logger.info(
+        "Registered .apk and .xapk double-click associations with TINAE.",
+        source="store_manager",
+    )
+
+
+def unregister_apk_association(logger: DualLogger) -> None:
+    """Remove TINAE's ``.apk`` and ``.xapk`` associations from the Windows registry."""
+    if winreg is None:
+        return
+
+    _delete_registry_tree(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{APK_PROGID}")
+
+    for ext in APK_EXTENSIONS:
+        _delete_registry_tree(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{ext}")
+        _delete_registry_tree(
+            winreg.HKEY_CURRENT_USER, rf"{EXPLORER_FILE_EXTS_BASE}\{ext}"
+        )
+
+    _notify_shell_assoc_changed()
+    logger.info("Removed TINAE .apk and .xapk file associations.", source="store_manager")
 
 
 def resolve_aurora_apk_url(

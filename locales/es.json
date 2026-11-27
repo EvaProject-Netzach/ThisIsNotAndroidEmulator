@@ -35,6 +35,9 @@
     "include_gapps": "Incluir Google Play Store (GApps)",
     "include_gapps_hint": "Descarga el release LTS de MustardChef/WSABuilds con Google Play Services en lugar de NoGApps.",
     "post_install_title": "Post-instalación (se instalan vía ADB tras registrar WSA)",
+    "associate_apk_files": "Asociar archivos .apk con TINAE (Doble clic para instalar)",
+    "add_shortcuts_desktop": "Agregar tiendas y APKs instalados al Escritorio",
+    "add_shortcuts_taskbar": "Agregar tiendas y APKs instalados a la Barra de tareas",
     "install_fdroid": "F-Droid (descarga oficial)",
     "install_aurora": "Aurora Store (descarga oficial)",
     "install_custom_apk": "Seleccionar .apk personalizado",
@@ -45,7 +48,13 @@
   "actions": {
     "install_button": "Instalar",
     "installing_button": "Instalando...",
+    "already_installed_button": "Ya instalado",
+    "continue_finish_button": "Continuar y Finalizar",
+    "uninstall_button": "Desinstalar WSA",
+    "uninstalling_button": "Desinstalando...",
     "cancel_button": "Cancelar",
+    "launch_wsa_button": "Abrir WSA",
+    "verify_button": "Verificar instalación",
     "open_logs_button": "Abrir Carpeta de Logs"
   },
   "console": {
@@ -56,13 +65,39 @@
     "confirm_uac_required": "Se requieren permisos de administrador para activar características de Windows y registrar WSA.",
     "reboot_required": "Se activaron características de Windows. Reinicia tu PC y vuelve a ejecutar TINAE para finalizar.",
     "install_success": "La instalación de WSA se completó correctamente.",
-    "install_failed": "La instalación falló: {error}"
+    "install_failed": "La instalación falló: {error}",
+    "uninstall_success": "WSA y los componentes de TINAE se desinstalaron correctamente.",
+    "uninstall_failed": "La desinstalación falló: {error}"
+  },
+  "uninstall_dialog": {
+    "title": "Desinstalar WSA",
+    "message": "Esto detendrá y eliminará Windows Subsystem for Android, WSA PacMan y los archivos locales de TINAE.",
+    "revert_features_checkbox": "Revertir también la virtualización de Windows (DISM) y políticas de sideloading (requiere reinicio)",
+    "wsl_warning": "Nota: Desactivar VirtualMachinePlatform o HypervisorPlatform puede afectar a WSL2 o Docker Desktop.",
+    "confirm_button": "Desinstalar",
+    "cancel_button": "Cancelar"
   },
   "reboot_dialog": {
     "title": "Reinicio Requerido",
     "message": "Se habilitaron las características de virtualización de Windows. Es necesario reiniciar el equipo antes de registrar WSA.",
-    "auto_resume_checkbox": "Continuar instalación automáticamente al iniciar sesión",
+    "auto_resume_checkbox": "Guardar mis opciones para continuar al reabrir TINAE",
     "restart_now": "Reiniciar ahora",
     "later": "Más tarde"
+  },
+  "apk_installer": {
+    "title": "TINAE — Instalador de APK",
+    "preparing": "Preparando instalación de {name}...",
+    "connecting": "Iniciando WSA y conectando ADB...",
+    "installing": "Instalando {name}...",
+    "success": "{name} se instaló correctamente.",
+    "failed": "Error al instalar {name}: {error}",
+    "close_button": "Cerrar"
+  },
+  "status": {
+    "calculating": "Calculando...",
+    "verifying": "Verificando...",
+    "not_installed": "Sin instalar",
+    "partially_installed": "Parcialmente instalado",
+    "installed_ok": "Instalado correctamente"
   }
 }

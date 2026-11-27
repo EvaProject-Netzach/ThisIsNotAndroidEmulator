@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import re
 import shutil
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Optional
 
@@ -212,6 +215,50 @@ def ensure_sideloading_enabled(logger: DualLogger) -> None:
     )
 
 
+def strip_apk_file_association_from_manifest(
+    manifest_path: Path,
+    logger: DualLogger,
+) -> bool:
+    """Remove any ``.apk`` ``windows.fileTypeAssociation`` from ``AppxManifest.xml``.
+
+    Preserves all other extensions such as ``windows.protocol`` (``wsa://``)
+    so Windows 11 does not show an app-chooser prompt between WSA and TINAE.
+    """
+    raw_xml = manifest_path.read_text(encoding="utf-8")
+    for prefix, uri in re.findall(r'xmlns:([A-Za-z0-9_.-]+)="([^"]+)"', raw_xml):
+        ET.register_namespace(prefix, uri)
+    default_ns = re.search(r'xmlns="([^"]+)"', raw_xml)
+    if default_ns:
+        ET.register_namespace("", default_ns.group(1))
+
+    tree = ET.parse(manifest_path)
+    root = tree.getroot()
+    removed = False
+
+    for parent in root.iter():
+        for child in list(parent):
+            if not child.tag.endswith("Extension"):
+                continue
+            if child.attrib.get("Category") != "windows.fileTypeAssociation":
+                continue
+            file_types = [
+                (elem.text or "").strip().lower()
+                for elem in child.iter()
+                if elem.tag.endswith("FileType")
+            ]
+            if any(ft in {".apk", "apk", ".xapk", "xapk"} for ft in file_types):
+                parent.remove(child)
+                removed = True
+
+    if removed:
+        tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+        logger.info(
+            "Removed competing .apk fileTypeAssociation from AppxManifest.xml.",
+            source="wsa_installer",
+        )
+    return removed
+
+
 def register_wsa_package(
     wsa_dir: Path,
     runner: CommandRunner,
@@ -223,6 +270,7 @@ def register_wsa_package(
         raise WsaInstallError(f"AppxManifest.xml not found at {manifest_path}")
 
     ensure_sideloading_enabled(logger)
+    strip_apk_file_association_from_manifest(manifest_path, logger)
 
     logger.info(
         f"Registering WSA package from {manifest_path}...",
@@ -249,4 +297,73 @@ def register_wsa_package(
     except CommandExecutionError as exc:
         raise WsaInstallError(f"Failed to register WSA package: {exc}") from exc
 
-    logger.info("WSA package registered successfully.", source="wsa_installer")
+    verify_wsa_registered(runner, logger)
+    logger.info("WSA package registered and verified successfully.", source="wsa_installer")
+
+
+def verify_wsa_registered(
+    runner: CommandRunner,
+    logger: DualLogger,
+) -> str:
+    """Verify that ``MicrosoftCorporationII.WindowsSubsystemForAndroid`` is installed."""
+    logger.info("Verifying WSA AppX package registration...", source="wsa_installer")
+    ps_verify = (
+        "(Get-AppxPackage -Name 'MicrosoftCorporationII.WindowsSubsystemForAndroid' "
+        "-ErrorAction SilentlyContinue).PackageFullName"
+    )
+    try:
+        result = runner.run(
+            ["powershell", "-NoProfile", "-Command", ps_verify],
+            timeout=30.0,
+            source="wsa_installer",
+            check=True,
+        )
+    except CommandExecutionError as exc:
+        raise WsaInstallError(
+            f"Failed to verify WSA package registration: {exc}"
+        ) from exc
+
+    package_full_name = result.stdout.strip()
+    if not package_full_name:
+        raise WsaInstallError(
+            "WSA registration verification failed: "
+            "MicrosoftCorporationII.WindowsSubsystemForAndroid was not found."
+        )
+
+    logger.info(
+        f"Verified installed WSA package: {package_full_name}",
+        source="wsa_installer",
+    )
+    return package_full_name
+
+
+def is_wsa_installed(runner: CommandRunner, logger: DualLogger) -> bool:
+    """Return True if ``MicrosoftCorporationII.WindowsSubsystemForAndroid`` is registered."""
+    ps_check = (
+        "(Get-AppxPackage -Name 'MicrosoftCorporationII.WindowsSubsystemForAndroid' "
+        "-ErrorAction SilentlyContinue).PackageFullName"
+    )
+    try:
+        result = runner.run(
+            ["powershell", "-NoProfile", "-Command", ps_check],
+            timeout=15.0,
+            source="wsa_installer",
+        )
+        return result.succeeded and bool(result.stdout.strip())
+    except CommandExecutionError as exc:
+        logger.warning(f"Failed checking WSA package state: {exc}", source="wsa_installer")
+        return False
+
+
+def launch_wsa(logger: DualLogger) -> bool:
+    """Launch WSA via ``wsa://`` URI so Android initializes and creates Start icons."""
+    logger.info("Launching WSA via wsa:// URI...", source="wsa_installer")
+    if not hasattr(os, "startfile"):
+        logger.warning("os.startfile unavailable on this platform.", source="wsa_installer")
+        return False
+    try:
+        os.startfile("wsa://")  # type: ignore[attr-defined]
+        return True
+    except OSError as exc:
+        logger.warning(f"Could not launch WSA automatically: {exc}", source="wsa_installer")
+        return False

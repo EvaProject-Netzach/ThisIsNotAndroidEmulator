@@ -134,3 +134,32 @@ def test_ensure_wsa_running_launches_wsaclient_when_stopped(
 
     assert launched is True
     assert popen_calls == [[str(wsa_client)]]
+
+
+def test_install_xapk_pushes_obb_and_runs_install_multiple(tmp_path: Path) -> None:
+    """install_apk handles .xapk bundles by pushing OBBs and running install-multiple."""
+    adb = tmp_path / "adb.exe"
+    adb.write_bytes(b"stub")
+    xapk = tmp_path / "game.xapk"
+    with zipfile.ZipFile(xapk, "w") as zf:
+        zf.writestr("base.apk", b"base")
+        zf.writestr("config.x86_64.apk", b"split")
+        zf.writestr("Android/obb/com.example.game/main.1.com.example.game.obb", b"obb")
+
+    runner = MagicMock()
+    runner.run.return_value = CommandResult(
+        command=["adb"], returncode=0, stdout="Success", stderr=""
+    )
+
+    logger = DualLogger(log_file=tmp_path / "xapk.log")
+    install_apk(adb, xapk, runner, logger)
+    logger.close()
+
+    cmds = [call.args[0] for call in runner.run.call_args_list]
+    assert len(cmds) == 2
+    assert cmds[0][3] == "push"
+    assert cmds[0][4].endswith("com.example.game")
+    assert cmds[0][5] == "/sdcard/Android/obb/"
+    assert cmds[1][3] == "install-multiple"
+    assert any(arg.endswith("base.apk") for arg in cmds[1])
+    assert any(arg.endswith("config.x86_64.apk") for arg in cmds[1])

@@ -120,6 +120,9 @@ class InstallConfig:
 
     target: TargetPlatform
     include_gapps: bool = True
+    associate_apk_files: bool = True
+    add_shortcuts_desktop: bool = True
+    add_shortcuts_taskbar: bool = True
     install_fdroid: bool = False
     install_aurora: bool = False
     custom_apk_paths: list[Path] = field(default_factory=list)

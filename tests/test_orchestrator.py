@@ -101,6 +101,12 @@ def test_orchestrator_runs_full_pipeline_in_worker_thread(
     )
     register_spy = MagicMock()
     monkeypatch.setattr(orch_mod, "register_wsa_package", register_spy)
+    assoc_spy = MagicMock()
+    monkeypatch.setattr(orch_mod, "register_apk_association", assoc_spy)
+    shortcut_spy = MagicMock(return_value=[])
+    monkeypatch.setattr(orch_mod, "create_app_shortcuts", shortcut_spy)
+    launch_spy = MagicMock(return_value=True)
+    monkeypatch.setattr(orch_mod, "launch_wsa", launch_spy)
     adb_spy = MagicMock()
     monkeypatch.setattr(orch_mod, "ensure_platform_tools", adb_spy)
 
@@ -122,6 +128,9 @@ def test_orchestrator_runs_full_pipeline_in_worker_thread(
     assert completed[0].stage == InstallStage.COMPLETED
     assert completed[0].wsa_install_dir == staged_path
     register_spy.assert_called_once()
+    assoc_spy.assert_called_once()
+    shortcut_spy.assert_called_once()
+    launch_spy.assert_called_once()
     adb_spy.assert_not_called()
     assert InstallStage.COMPLETED in [p.stage for p in progress_updates]
 

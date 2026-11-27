@@ -35,6 +35,9 @@
     "include_gapps": "Include Google Play Store (GApps)",
     "include_gapps_hint": "Downloads the MustardChef/WSABuilds LTS release with Google Play Services instead of NoGApps.",
     "post_install_title": "Post-Installation (installed via ADB after WSA registration)",
+    "associate_apk_files": "Associate .apk files with TINAE (Double-click to install)",
+    "add_shortcuts_desktop": "Add installed stores & APKs to Desktop",
+    "add_shortcuts_taskbar": "Add installed stores & APKs to Taskbar",
     "install_fdroid": "F-Droid (official download)",
     "install_aurora": "Aurora Store (official download)",
     "install_custom_apk": "Select custom .apk",
@@ -45,7 +48,13 @@
   "actions": {
     "install_button": "Install",
     "installing_button": "Installing...",
+    "already_installed_button": "Already Installed",
+    "continue_finish_button": "Continue and Finish",
+    "uninstall_button": "Uninstall WSA",
+    "uninstalling_button": "Uninstalling...",
     "cancel_button": "Cancel",
+    "launch_wsa_button": "Launch WSA",
+    "verify_button": "Verify Installation",
     "open_logs_button": "Open Logs Folder"
   },
   "console": {
@@ -56,13 +65,39 @@
     "confirm_uac_required": "Administrator privileges are required to enable Windows features and register WSA.",
     "reboot_required": "Windows features were enabled. Please restart your PC and run TINAE again to finish.",
     "install_success": "WSA installation completed successfully.",
-    "install_failed": "Installation failed: {error}"
+    "install_failed": "Installation failed: {error}",
+    "uninstall_success": "WSA and TINAE components were uninstalled successfully.",
+    "uninstall_failed": "Uninstallation failed: {error}"
+  },
+  "uninstall_dialog": {
+    "title": "Uninstall WSA",
+    "message": "This will stop and remove Windows Subsystem for Android, WSA PacMan, and TINAE local files.",
+    "revert_features_checkbox": "Also revert Windows virtualization (DISM) & sideloading policies (requires reboot)",
+    "wsl_warning": "Note: Disabling VirtualMachinePlatform or HypervisorPlatform may affect WSL2 or Docker Desktop.",
+    "confirm_button": "Uninstall",
+    "cancel_button": "Cancel"
   },
   "reboot_dialog": {
     "title": "Restart Required",
     "message": "Windows virtualization features were enabled. A system restart is required before WSA can be registered.",
-    "auto_resume_checkbox": "Continue installation automatically at next sign-in",
+    "auto_resume_checkbox": "Save my options to continue when reopening TINAE",
     "restart_now": "Restart Now",
     "later": "Later"
+  },
+  "apk_installer": {
+    "title": "TINAE — APK Installer",
+    "preparing": "Preparing to install {name}...",
+    "connecting": "Starting WSA and connecting ADB...",
+    "installing": "Installing {name}...",
+    "success": "{name} was installed successfully.",
+    "failed": "Failed to install {name}: {error}",
+    "close_button": "Close"
+  },
+  "status": {
+    "calculating": "Calculating...",
+    "verifying": "Verifying...",
+    "not_installed": "Not Installed",
+    "partially_installed": "Partially Installed",
+    "installed_ok": "Installed Correctly"
   }
 }
