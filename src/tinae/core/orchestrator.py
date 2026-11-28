@@ -10,7 +10,6 @@ from typing import Callable, Optional
 
 import requests
 
-from .adb_manager import connect_wsa, ensure_platform_tools
 from .downloader import DownloadCancelledError, DownloadProgress, download_file
 from .extractor import ExtractionCancelledError, extract_archive
 from .github_client import fetch_latest_lts_asset
@@ -21,11 +20,13 @@ from .runner import CommandRunner
 from .shortcut_manager import (
     AppShortcutTarget,
     create_app_shortcuts,
-    list_third_party_packages,
+    snapshot_start_menu_shortcuts,
 )
 from .store_manager import deploy_post_install_apps, install_wsa_pacman_portable
 from .system_check import inspect_system
 from .wsa_installer import (
+    close_android_settings_window,
+    enable_developer_mode_via_ui,
     ensure_dism_features,
     get_wsa_install_dir,
     launch_wsa,
@@ -122,13 +123,18 @@ class InstallOrchestrator:
         *,
         on_progress: Optional[ProgressListener] = None,
         on_complete: Optional[CompletionListener] = None,
+        on_bring_to_front: Optional[Callable[[], None]] = None,
     ) -> threading.Thread:
         """Launch ``run`` on a background daemon thread and return the thread."""
         self._cancel_event.clear()
         thread = threading.Thread(
             target=self.run,
             args=(config,),
-            kwargs={"on_progress": on_progress, "on_complete": on_complete},
+            kwargs={
+                "on_progress": on_progress,
+                "on_complete": on_complete,
+                "on_bring_to_front": on_bring_to_front,
+            },
             name="tinae-install-worker",
             daemon=True,
         )
@@ -142,6 +148,7 @@ class InstallOrchestrator:
         *,
         on_progress: Optional[ProgressListener] = None,
         on_complete: Optional[CompletionListener] = None,
+        on_bring_to_front: Optional[Callable[[], None]] = None,
     ) -> OrchestratorResult:
         """Execute the full installation pipeline synchronously."""
         self._cancel_event.clear()
@@ -256,6 +263,22 @@ class InstallOrchestrator:
             emit(InstallStage.REGISTER_WSA, "Registering WSA package...")
             register_wsa_package(staged_dir, self._runner, self._logger)
 
+            shortcuts_enabled = (
+                config.add_shortcuts_desktop or config.add_shortcuts_taskbar
+            )
+            initial_smenu_snapshot = (
+                snapshot_start_menu_shortcuts() if shortcuts_enabled else None
+            )
+
+            self._check_cancelled()
+            emit(
+                InstallStage.REGISTER_WSA,
+                "Launching WSA Settings (first boot may take up to 60s)...",
+            )
+            launch_wsa(self._logger, wsa_dir=staged_dir)
+            self._cancel_event.wait(5.0)
+            self._check_cancelled()
+
             if config.associate_apk_files:
                 self._check_cancelled()
                 emit(InstallStage.INSTALL_APPS, "Installing portable WSA PacMan...")
@@ -267,77 +290,65 @@ class InstallOrchestrator:
                     cancel_event=self._cancel_event,
                 )
 
-            installed_apks: list[Path] = []
-            discovered_custom_targets: list[AppShortcutTarget] = []
-            if config.requires_adb:
+            if shortcuts_enabled and config.include_gapps:
                 self._check_cancelled()
-                emit(InstallStage.SETUP_ADB, "Setting up Android Platform Tools...")
-                adb_path = ensure_platform_tools(
-                    self._logger,
-                    tools_dir=base_work_dir / "tools" if config.work_dir else None,
-                    downloads_dir=downloads_dir,
-                    session=self._session,
-                    cancel_event=self._cancel_event,
-                )
-
-                self._check_cancelled()
-                emit(InstallStage.CONNECT_WSA, "Connecting ADB to WSA...")
-                connect_wsa(
-                    adb_path,
-                    self._runner,
-                    self._logger,
-                    cancel_event=self._cancel_event,
-                    wsa_dir=staged_dir,
-                )
-
-                before_pkgs = (
-                    list_third_party_packages(adb_path, self._runner)
-                    if config.custom_apk_paths
-                    else set()
-                )
-
-                self._check_cancelled()
-                emit(InstallStage.INSTALL_APPS, "Installing selected Android apps...")
-                installed_apks = deploy_post_install_apps(
-                    config,
-                    adb_path,
-                    self._runner,
-                    self._logger,
-                    downloads_dir=downloads_dir,
-                    session=self._session,
-                    cancel_event=self._cancel_event,
-                )
-
-                if config.custom_apk_paths:
-                    after_pkgs = list_third_party_packages(adb_path, self._runner)
-                    new_pkgs = sorted(
-                        after_pkgs
-                        - before_pkgs
-                        - {"org.fdroid.fdroid", "com.aurora.store"}
-                    )
-                    for idx, pkg in enumerate(new_pkgs):
-                        label = (
-                            config.custom_apk_paths[idx].stem
-                            if idx < len(config.custom_apk_paths)
-                            else pkg
-                        )
-                        discovered_custom_targets.append(
-                            AppShortcutTarget(display_name=label, package_name=pkg)
-                        )
-
-            launch_wsa(self._logger)
-
-            if config.add_shortcuts_desktop or config.add_shortcuts_taskbar:
-                self._check_cancelled()
-                emit(InstallStage.INSTALL_APPS, "Creating Desktop/Taskbar shortcuts...")
+                emit(InstallStage.INSTALL_APPS, "Waiting for Play Store shortcut...")
                 create_app_shortcuts(
                     config,
                     self._runner,
                     self._logger,
+                    app_data_dir=base_work_dir,
+                    initial_start_menu_snapshot=initial_smenu_snapshot,
+                    wait_seconds=45.0,
+                    poll_interval=2.0,
+                    cancel_event=self._cancel_event,
+                )
+                close_android_settings_window(self._runner, self._logger)
+
+            if config.enable_developer_mode:
+                self._check_cancelled()
+                emit(
+                    InstallStage.INSTALL_APPS,
+                    "Enabling WSA Developer Mode via Settings UI...",
+                )
+                enable_developer_mode_via_ui(
+                    self._runner,
+                    self._logger,
                     wsa_dir=staged_dir,
                     app_data_dir=base_work_dir,
-                    discovered_custom_packages=discovered_custom_targets,
+                    on_before_adb_connect=on_bring_to_front,
                 )
+
+            installed_apks: list[Path] = []
+            if config.has_post_install_apks:
+                self._check_cancelled()
+                emit(InstallStage.INSTALL_APPS, "Opening selected APKs in WSA PacMan...")
+                installed_apks = deploy_post_install_apps(
+                    config,
+                    self._logger,
+                    app_data_dir=base_work_dir,
+                    downloads_dir=downloads_dir,
+                    session=self._session,
+                    cancel_event=self._cancel_event,
+                )
+
+                if shortcuts_enabled:
+                    self._check_cancelled()
+                    emit(InstallStage.INSTALL_APPS, "Copying installed app shortcuts...")
+                    custom_targets = [
+                        AppShortcutTarget(display_name=p.stem, package_name=p.stem)
+                        for p in config.custom_apk_paths
+                    ]
+                    create_app_shortcuts(
+                        config,
+                        self._runner,
+                        self._logger,
+                        app_data_dir=base_work_dir,
+                        initial_start_menu_snapshot=initial_smenu_snapshot,
+                        discovered_custom_packages=custom_targets,
+                        wait_seconds=20.0,
+                        poll_interval=2.0,
+                    )
 
             emit(InstallStage.COMPLETED, "WSA installation completed.", percent=100.0)
             result = OrchestratorResult(

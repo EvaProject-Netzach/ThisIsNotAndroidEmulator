@@ -5,9 +5,13 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import socket
+import subprocess
+import threading
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from .logger import DualLogger
 from .models import DismFeatureStatus
@@ -355,15 +359,387 @@ def is_wsa_installed(runner: CommandRunner, logger: DualLogger) -> bool:
         return False
 
 
-def launch_wsa(logger: DualLogger) -> bool:
-    """Launch WSA via ``wsa://`` URI so Android initializes and creates Start icons."""
-    logger.info("Launching WSA via wsa:// URI...", source="wsa_installer")
-    if not hasattr(os, "startfile"):
-        logger.warning("os.startfile unavailable on this platform.", source="wsa_installer")
-        return False
+WSA_PACKAGE_FAMILY = "MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe"
+WSA_DEFAULT_APP_ID = "SettingsApp"
+WSA_APP_USER_MODEL_ID = rf"shell:AppsFolder\{WSA_PACKAGE_FAMILY}!{WSA_DEFAULT_APP_ID}"
+WSA_SETTINGS_HIVE = r"HKU\TINAE_WSA_SETTINGS"
+
+
+def get_wsa_aumid(wsa_dir: Optional[Path] = None) -> str:
+    """Read the first ``<Application Id="...">`` from ``AppxManifest.xml``."""
+    root = wsa_dir if wsa_dir is not None else get_wsa_install_dir()
+    manifest_path = root / "AppxManifest.xml"
+    app_id = WSA_DEFAULT_APP_ID
+    if manifest_path.is_file():
+        try:
+            tree = ET.parse(manifest_path)
+            for elem in tree.getroot().iter():
+                if elem.tag.endswith("Application") and elem.attrib.get("Id"):
+                    app_id = elem.attrib["Id"].strip()
+                    break
+        except (ET.ParseError, OSError):
+            pass
+    return rf"shell:AppsFolder\{WSA_PACKAGE_FAMILY}!{app_id}"
+
+
+def get_wsa_settings_dat_path() -> Path:
+    """Return the path to WSA's UWP ``settings.dat`` file."""
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    base = Path(local_app_data) if local_app_data else (Path.home() / "AppData" / "Local")
+    return (
+        base
+        / "Packages"
+        / "MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe"
+        / "Settings"
+        / "settings.dat"
+    )
+
+
+def _is_wsa_client_running(runner: CommandRunner) -> bool:
+    """Return True if ``WsaClient.exe`` is currently running."""
     try:
-        os.startfile("wsa://")  # type: ignore[attr-defined]
+        res = runner.run(
+            ["tasklist", "/FI", "IMAGENAME eq WsaClient.exe", "/NH"],
+            timeout=10.0,
+            source="wsa_installer",
+        )
+        return res.succeeded and "wsaclient.exe" in res.stdout.lower()
+    except CommandExecutionError:
+        return False
+
+
+def _find_wsa_settings_shortcut() -> Optional[Path]:
+    """Find the WSA Settings ``.lnk`` under Start Menu\\Programs as fallback."""
+    app_data = os.environ.get("APPDATA")
+    base = Path(app_data) if app_data else (Path.home() / "AppData" / "Roaming")
+    smenu = base / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+    if not smenu.is_dir():
+        return None
+    for lnk in sorted(smenu.rglob("*.lnk")):
+        if "windows subsystem for android" in lnk.stem.lower():
+            return lnk
+    return None
+
+
+def wake_wsa_android_vm(logger: Optional[DualLogger] = None) -> bool:
+    """Launch ``WsaClient.exe /launch wsa://com.android.settings`` and minimize it."""
+    local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    wsa_client = (
+        Path(local_app_data)
+        / "Microsoft"
+        / "WindowsApps"
+        / WSA_PACKAGE_FAMILY
+        / "WsaClient.exe"
+    )
+    if logger is not None:
+        logger.info(
+            "Waking WSA Android VM via WsaClient.exe /launch wsa://com.android.settings...",
+            source="wsa_installer",
+        )
+    launched = False
+    if wsa_client.is_file():
+        try:
+            subprocess.Popen(
+                [str(wsa_client), "/launch", "wsa://com.android.settings"],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            launched = True
+        except OSError:
+            pass
+    if not launched:
+        try:
+            os.startfile("wsa://com.android.settings")  # type: ignore[attr-defined]
+            launched = True
+        except OSError as exc:
+            if logger is not None:
+                logger.warning(
+                    f"Could not wake WSA Android VM: {exc}",
+                    source="wsa_installer",
+                )
+            return False
+
+    time.sleep(2.0)
+    try:
+        subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "Add-Type -AssemblyName UIAutomationClient; "
+                "Add-Type -AssemblyName UIAutomationTypes; "
+                "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; "
+                "public class Win32Min { [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow); }'; "
+                "$wins = [System.Windows.Automation.AutomationElement]::RootElement.FindAll("
+                "[System.Windows.Automation.TreeScope]::Children, "
+                "[System.Windows.Automation.Condition]::TrueCondition); "
+                "foreach ($w in $wins) { "
+                "$n = $w.Current.Name; "
+                "if ($n -eq 'Settings' -or $n -eq 'Configuración') { "
+                "$wp = $null; "
+                "if ($w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref]$wp)) { "
+                "$wp.Close() } "
+                "else { "
+                "$h = [IntPtr]$w.Current.NativeWindowHandle; "
+                "if ($h -ne [IntPtr]::Zero) { [Win32Min]::ShowWindowAsync($h, 6) | Out-Null } "
+                "} "
+                "} "
+                "}",
+            ],
+            check=False,
+            capture_output=True,
+            timeout=5.0,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return True
+
+
+def launch_wsa(logger: DualLogger, *, wsa_dir: Optional[Path] = None) -> bool:
+    """Wake WSA Android VM via ``WsaClient.exe /launch wsa://com.android.settings``."""
+    del wsa_dir
+    if wake_wsa_android_vm(logger):
         return True
-    except OSError as exc:
-        logger.warning(f"Could not launch WSA automatically: {exc}", source="wsa_installer")
+    shortcut = _find_wsa_settings_shortcut()
+    if shortcut is not None:
+        try:
+            os.startfile(str(shortcut))  # type: ignore[attr-defined]
+            return True
+        except OSError as lnk_exc:
+            logger.warning(
+                f"Could not launch WSA Start Menu shortcut: {lnk_exc}",
+                source="wsa_installer",
+            )
+    return False
+
+
+def is_wsa_adb_port_open(
+    host: str = "127.0.0.1",
+    port: int = 58526,
+    timeout: float = 1.0,
+) -> bool:
+    """Return True if WSA's local Developer Mode ADB port is listening."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def close_android_settings_window(
+    runner: CommandRunner,
+    logger: DualLogger,
+) -> None:
+    """Close any open Android 'Settings' / 'Configuración' window via UI Automation."""
+    ps_cmd = (
+        "Add-Type -AssemblyName UIAutomationClient; "
+        "Add-Type -AssemblyName UIAutomationTypes; "
+        "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; "
+        "public class Win32Close { [DllImport(\"user32.dll\")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam); }'; "
+        "$wins = [System.Windows.Automation.AutomationElement]::RootElement.FindAll("
+        "[System.Windows.Automation.TreeScope]::Children, "
+        "[System.Windows.Automation.Condition]::TrueCondition); "
+        "foreach ($w in $wins) { "
+        "$n = $w.Current.Name; "
+        "if ($n -eq 'Settings' -or $n -eq 'Configuración') { "
+        "$wp = $null; "
+        "if ($w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref]$wp)) { "
+        "$wp.Close() } "
+        "else { "
+        "$h = [IntPtr]$w.Current.NativeWindowHandle; "
+        "if ($h -ne [IntPtr]::Zero) { [Win32Close]::PostMessage($h, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } "
+        "} "
+        "} "
+        "}"
+    )
+    try:
+        runner.run(
+            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            timeout=8.0,
+            source="wsa_installer",
+        )
+    except CommandExecutionError as exc:
+        logger.warning(
+            f"Could not close Android Settings window: {exc}",
+            source="wsa_installer",
+        )
+
+
+def enable_developer_mode_via_ui(
+    runner: CommandRunner,
+    logger: DualLogger,
+    *,
+    wsa_dir: Optional[Path] = None,
+    app_data_dir: Optional[Path] = None,
+    window_wait_seconds: float = 15.0,
+    retry_interval: float = 6.0,
+    port_wait_seconds: float = 15.0,
+    on_before_adb_connect: Optional[Callable[[], None]] = None,
+) -> bool:
+    """Toggle official WSA Developer Mode via UI Automation and wait for ADB port."""
+    try:
+        if not is_wsa_adb_port_open():
+            try:
+                os.startfile("wsa-settings://")  # type: ignore[attr-defined]
+            except OSError:
+                launch_wsa(logger, wsa_dir=wsa_dir)
+            time.sleep(2.5)
+
+            ps_script = (
+                "Add-Type -AssemblyName UIAutomationClient; "
+                "Add-Type -AssemblyName UIAutomationTypes; "
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$root = [System.Windows.Automation.AutomationElement]::RootElement; "
+                "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; "
+                "public class Win32Wsa { "
+                "[DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow); "
+                "[DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr hWnd); "
+                "}'; "
+                "$wsa = $null; $adv = $null; $hwnd = [IntPtr]::Zero; "
+                "$deadline = (Get-Date).AddSeconds(10); "
+                "while ((Get-Date) -lt $deadline -and -not $adv) { "
+                "$wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, "
+                "[System.Windows.Automation.Condition]::TrueCondition); "
+                "foreach ($w in $wins) { "
+                "$n = $w.Current.Name; "
+                "if ($n -notlike '*Windows Subsystem for Android*' -and "
+                "$n -notlike '*Subsistema de Windows para Android*') { continue }; "
+                "$candHwnd = [IntPtr]$w.Current.NativeWindowHandle; "
+                "if ($candHwnd -ne [IntPtr]::Zero) { "
+                "[Win32Wsa]::ShowWindowAsync($candHwnd, 9) | Out-Null; "
+                "[Win32Wsa]::SetForegroundWindow($candHwnd) | Out-Null; "
+                "Start-Sleep -Milliseconds 900 "
+                "}; "
+                "$all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, "
+                "[System.Windows.Automation.Condition]::TrueCondition); "
+                "foreach ($el in $all) { "
+                "$name = $el.Current.Name; "
+                "if ($name -eq 'Continue' -or $name -eq 'Continuar') { "
+                "$cinv = $null; "
+                "if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$cinv)) { "
+                "$cinv.Invoke(); Start-Sleep -Seconds 1; "
+                "$all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, "
+                "[System.Windows.Automation.Condition]::TrueCondition); "
+                "break } "
+                "} "
+                "}; "
+                "foreach ($el in $all) { "
+                "$name = $el.Current.Name; "
+                "if ($name -like '*Advanced settings*' -or $name -like '*Configuración avanzada*' -or "
+                "$name -like '*Дополнительные параметры*' -or $name -like '*詳細設定*' -or "
+                "$name -like '*고급 설정*' -or $name -like '*Configurações avançadas*' -or "
+                "$name -like '*Paramètres avancés*' -or $name -like '*Erweiterte Einstellungen*' -or "
+                "$name -like '*Impostazioni avanzate*' -or $name -like '*Ustawienia zaawansowane*' -or "
+                "$name -like '*高级设置*' -or $name -like '*進階設定*' -or $name -like '*उन्नत सेटिंग्स*') "
+                "{ $wsa = $w; $adv = $el; $hwnd = $candHwnd; break } "
+                "}; "
+                "if ($adv) { break } "
+                "}; "
+                "if (-not $adv) { Start-Sleep -Milliseconds 500 } "
+                "}; "
+                "if (-not $wsa -or -not $adv) { throw 'Advanced settings nav item not found' }; "
+                "try { "
+                "$sel = $null; "
+                "if ($adv.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$sel)) { "
+                "$sel.Select() } "
+                "else { "
+                "$inv = $null; "
+                "if ($adv.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) { "
+                "$inv.Invoke() } "
+                "}; "
+                "Start-Sleep -Seconds 1; "
+                "$all2 = $wsa.FindAll([System.Windows.Automation.TreeScope]::Descendants, "
+                "[System.Windows.Automation.Condition]::TrueCondition); "
+                "$devEl = $null; $dev = $null; "
+                "foreach ($el in $all2) { "
+                "$name = $el.Current.Name; "
+                "if ($name -like '*Developer mode*' -or $name -like '*Modo de desarrollador*' -or "
+                "$name -like '*Modo desarrollador*' -or $name -like '*Режим разработчика*' -or "
+                "$name -like '*開発者モード*' -or $name -like '*개발자 모드*' -or "
+                "$name -like '*Modo de desenvolvedor*' -or $name -like '*Mode développeur*' -or "
+                "$name -like '*Entwicklermodus*' -or $name -like '*Modalità sviluppatore*' -or "
+                "$name -like '*Tryb dewelopera*' -or $name -like '*开发人员模式*' -or "
+                "$name -like '*開發人員模式*' -or $name -like '*डेवलपर मोड*') { "
+                "$tp = $null; "
+                "if ($el.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$tp)) { "
+                "$devEl = $el; $dev = $tp; break } "
+                "} "
+                "}; "
+                "if (-not $dev) { throw 'Developer mode toggle not found' }; "
+                "try { $devEl.SetFocus() } catch {}; "
+                "if ($dev.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) { "
+                "$dev.Toggle(); "
+                "Start-Sleep -Milliseconds 300; "
+                "if ($dev.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) { "
+                "[System.Windows.Forms.SendKeys]::SendWait(' ') } "
+                "} "
+                "} finally { "
+                "if ($hwnd -ne [IntPtr]::Zero) { "
+                "[Win32Wsa]::ShowWindowAsync($hwnd, 6) | Out-Null "
+                "} else { "
+                "$wp = $null; "
+                "if ($wsa.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref]$wp)) { "
+                "$wp.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Minimized) } "
+                "} "
+                "}"
+            )
+
+            ui_ok = False
+            for attempt in range(3):
+                if is_wsa_adb_port_open():
+                    ui_ok = True
+                    break
+                res = runner.run(
+                    ["powershell", "-NoProfile", "-Command", ps_script],
+                    timeout=15.0,
+                    source="wsa_installer",
+                )
+                if res.succeeded:
+                    ui_ok = True
+                    break
+                if attempt < 2 and retry_interval > 0:
+                    time.sleep(retry_interval)
+
+            if ui_ok and not is_wsa_adb_port_open():
+                wake_wsa_android_vm(logger)
+
+            deadline = time.monotonic() + max(0.0, port_wait_seconds)
+            while not is_wsa_adb_port_open() and time.monotonic() < deadline:
+                time.sleep(1.5)
+
+        if on_before_adb_connect is not None:
+            on_before_adb_connect()
+
+        if not is_wsa_adb_port_open():
+            logger.warning(
+                "WSA Developer Mode port 127.0.0.1:58526 is still closed.",
+                source="wsa_installer",
+            )
+            return ui_ok
+
+        logger.info(
+            "WSA Developer Mode is ON (127.0.0.1:58526 listening).",
+            source="wsa_installer",
+        )
+
+        data_root = app_data_dir if app_data_dir is not None else get_app_data_dir()
+        adb_exe = data_root / "wsa-pacman" / "embedded-tools" / "adb.exe"
+        if adb_exe.is_file():
+            try:
+                runner.run(
+                    [str(adb_exe), "connect", "127.0.0.1:58526"],
+                    timeout=5.0,
+                    source="wsa_installer",
+                )
+            except CommandExecutionError as exc:
+                logger.warning(
+                    f"adb connect 127.0.0.1:58526 failed: {exc}",
+                    source="wsa_installer",
+                )
+        return True
+    except Exception as exc:  # noqa: BLE001 - non-blocking UI automation helper
+        logger.warning(
+            f"enable_developer_mode_via_ui failed: {exc}",
+            source="wsa_installer",
+        )
         return False

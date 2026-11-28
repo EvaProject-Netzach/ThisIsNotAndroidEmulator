@@ -11,7 +11,6 @@ from unittest.mock import MagicMock
 from tinae.core import store_manager
 from tinae.core.logger import DualLogger
 from tinae.core.models import InstallConfig, TargetPlatform
-from tinae.core.runner import CommandResult
 from tinae.core.store_manager import (
     APK_PROGID,
     deploy_post_install_apps,
@@ -46,11 +45,16 @@ def test_resolve_aurora_apk_url_parses_gitlab_releases(tmp_path: Path) -> None:
     assert url == "https://gitlab.example/AuroraStore-4.6.2.apk"
 
 
-def test_deploy_post_install_apps_queues_stores_and_custom_apk(tmp_path: Path) -> None:
-    """deploy_post_install_apps downloads selected stores and installs all APKs."""
+def test_deploy_post_install_apps_opens_apks_in_wsa_pacman(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """deploy_post_install_apps saves APKs to cache/apks and opens WSA-pacman.exe."""
     logger = DualLogger(log_file=tmp_path / "deploy.log")
-    adb = tmp_path / "adb.exe"
-    adb.write_bytes(b"stub")
+    app_data = tmp_path / "AppData" / "TINAE"
+    pacman_exe = app_data / "wsa-pacman" / "WSA-pacman.exe"
+    pacman_exe.parent.mkdir(parents=True)
+    pacman_exe.write_bytes(b"pacman")
+
     custom_apk = tmp_path / "custom.apk"
     custom_apk.write_bytes(b"custom-apk-bytes")
 
@@ -77,9 +81,10 @@ def test_deploy_post_install_apps_queues_stores_and_custom_apk(tmp_path: Path) -
     session = MagicMock()
     session.get.side_effect = [dl_resp, api_resp, dl_resp]
 
-    runner = MagicMock()
-    runner.run.return_value = CommandResult(
-        command=["adb"], returncode=0, stdout="Success", stderr=""
+    run_calls: list[list[str]] = []
+    monkeypatch.setattr(
+        "tinae.core.store_manager.subprocess.run",
+        lambda cmd, **_kwargs: run_calls.append(cmd),
     )
 
     config = InstallConfig(
@@ -88,22 +93,26 @@ def test_deploy_post_install_apps_queues_stores_and_custom_apk(tmp_path: Path) -
         install_aurora=True,
         custom_apk_paths=[custom_apk],
     )
-    installed = deploy_post_install_apps(
+    opened = deploy_post_install_apps(
         config,
-        adb,
-        runner,
         logger,
-        downloads_dir=tmp_path / "downloads",
+        app_data_dir=app_data,
         session=session,
     )
     logger.close()
 
-    assert [p.name for p in installed] == [
+    assert [p.name for p in opened] == [
         "F-Droid.apk",
         "AuroraStore.apk",
         "custom.apk",
     ]
-    assert runner.run.call_count == 3
+    assert (app_data / "cache" / "apks" / "F-Droid.apk").is_file()
+    assert (app_data / "cache" / "apks" / "AuroraStore.apk").is_file()
+    assert run_calls == [
+        [str(pacman_exe), str(app_data / "cache" / "apks" / "F-Droid.apk")],
+        [str(pacman_exe), str(app_data / "cache" / "apks" / "AuroraStore.apk")],
+        [str(pacman_exe), str(custom_apk)],
+    ]
 
 
 def test_install_wsa_pacman_portable_extracts_and_registers_winreg(
@@ -165,6 +174,12 @@ def test_install_wsa_pacman_portable_extracts_and_registers_winreg(
         lambda _h, sub: deleted_trees.append(sub),
     )
 
+    fake_onefile = tmp_path / "Temp" / "onefile_123" / "TINAE.exe"
+    fake_onefile.parent.mkdir(parents=True)
+    fake_onefile.write_bytes(b"tinae-bin")
+    monkeypatch.setenv("NUITKA_ONEFILE_BINARY", str(fake_onefile))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LocalAppData"))
+
     app_data = tmp_path / "AppData" / "TINAE"
     logger = DualLogger(log_file=tmp_path / "pacman_portable.log")
     exe_path = install_wsa_pacman_portable(
@@ -181,8 +196,41 @@ def test_install_wsa_pacman_portable_extracts_and_registers_winreg(
     assert expected_exe.read_bytes() == b"portable-pacman"
     assert r"Software\Classes\.apk" in created_keys
     assert r"Software\Classes\.xapk" in created_keys
-    assert f'"{expected_exe}" "%1"' in set_values
-    assert f"{expected_exe},0" in set_values
-    assert notify_spy.call_count == 2
-    assert rf"Software\Classes\{APK_PROGID}" in deleted_trees
-    assert r"Software\Classes\WSA-pacman" in deleted_trees
+    persistent_tinae = tmp_path / "LocalAppData" / "TINAE" / "TINAE.exe"
+    assert persistent_tinae.is_file()
+    assert f'"{persistent_tinae}" --open-apk "%1"' in set_values
+    assert not any("onefile_" in v for v in set_values)
+
+
+def test_open_apk_finds_nested_wsa_pacman_and_adb(monkeypatch, tmp_path: Path) -> None:
+    """_handle_open_apk locates WSA-pacman.exe and adb.exe recursively."""
+    from tinae import main as main_mod
+
+    nested = tmp_path / "wsa-pacman" / "WSA-pacman_v1.5.0_portable"
+    (nested / "embedded-tools").mkdir(parents=True)
+    pacman_exe = nested / "WSA-pacman.exe"
+    pacman_exe.write_bytes(b"pacman")
+    adb_exe = nested / "embedded-tools" / "adb.exe"
+    adb_exe.write_bytes(b"adb")
+    apk = tmp_path / "sample.apk"
+    apk.write_bytes(b"apk")
+
+    monkeypatch.setattr("tinae.core.paths.get_app_data_dir", lambda: tmp_path)
+    monkeypatch.setattr("tinae.core.wsa_installer.is_wsa_adb_port_open", lambda: True)
+
+    runs: list[list[str]] = []
+    popens: list[tuple[list[str], str | None]] = []
+    monkeypatch.setattr(
+        main_mod.subprocess,
+        "run",
+        lambda cmd, **_kw: runs.append(cmd),
+    )
+    monkeypatch.setattr(
+        main_mod.subprocess,
+        "Popen",
+        lambda cmd, **kw: popens.append((cmd, kw.get("cwd"))),
+    )
+
+    assert main_mod._handle_open_apk(apk) == 0
+    assert runs == [[str(adb_exe), "connect", "127.0.0.1:58526"]]
+    assert popens == [([str(pacman_exe), str(apk.resolve())], str(nested))]

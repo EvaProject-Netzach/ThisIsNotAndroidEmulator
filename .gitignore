@@ -5,6 +5,7 @@ venv/
 dist/
 build/
 *.spec
+*.egg-info/
 !tinae.spec
 *.exe
 *.7z

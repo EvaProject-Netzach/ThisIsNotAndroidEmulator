@@ -69,7 +69,7 @@ class EnvPanel(ctk.CTkFrame):
 
         bottom_bar = ctk.CTkFrame(self, fg_color="transparent")
         bottom_bar.grid(
-            row=4, column=0, columnspan=4, sticky="ew", padx=16, pady=(8, 12)
+            row=4, column=0, columnspan=4, sticky="ew", padx=16, pady=(4, 6)
         )
         bottom_bar.grid_columnconfigure(0, weight=1)
 
@@ -88,8 +88,23 @@ class EnvPanel(ctk.CTkFrame):
             values=[t.display_name for t in TargetPlatform],
             command=self._on_override_selected,
             width=210,
+            height=26,
         )
         self._override_menu.grid(row=0, column=1, sticky="e", padx=(12, 0))
+
+        self._ram_warning_label = ctk.CTkLabel(
+            self,
+            text="",
+            anchor="w",
+            justify="left",
+            wraplength=820,
+            text_color="#e04f5f",
+            font=ctk.CTkFont(size=12, weight="bold"),
+        )
+        self._ram_warning_label.grid(
+            row=5, column=0, columnspan=4, sticky="w", padx=16, pady=(0, 6)
+        )
+        self._ram_warning_label.grid_remove()
 
         self.refresh_texts()
 
@@ -165,6 +180,12 @@ class EnvPanel(ctk.CTkFrame):
         else:
             self._status_label.configure(text=self._i18n.t("env.status_ready"))
 
+        if info.total_ram_gb is not None and info.total_ram_gb < 7.5:
+            self._ram_warning_label.configure(text=self._i18n.t("env.low_ram_warning"))
+            self._ram_warning_label.grid()
+        else:
+            self._ram_warning_label.grid_remove()
+
     def refresh_texts(self) -> None:
         """Refresh all localized labels and dropdown options."""
         self._section_label.configure(text=self._i18n.t("env.section_title"))
@@ -174,6 +195,7 @@ class EnvPanel(ctk.CTkFrame):
         self._virt_title.configure(text=self._i18n.t("env.virtualization_label") + ":")
         self._dism_title.configure(text=self._i18n.t("env.dism_label") + ":")
         self._target_title.configure(text=self._i18n.t("env.target_label") + ":")
+        self._ram_warning_label.configure(text=self._i18n.t("env.low_ram_warning"))
 
         reset_label = self._i18n.t("env.override_reset")
         options = [reset_label] + [t.display_name for t in TargetPlatform]

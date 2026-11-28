@@ -5,6 +5,7 @@
   },
   "app": {
     "title": "TINAE",
+    "language_label": "Idioma",
     "subtitle": "This Is Not Android Emulator",
     "version_label": "v{version}"
   },
@@ -20,7 +21,8 @@
     "dism_label": "Características DISM",
     "target_label": "Build Objetivo",
     "manual_override_badge": "Selección Manual",
-    "status_ready": "El sistema está listo para instalar WSA.",
+    "status_ready": "Sistema listo para la instalación de Windows Subsystem for Android (WSA).",
+    "low_ram_warning": "Advertencia: Se detectaron menos de 8 GB de RAM. Se permite la instalación, pero Windows Subsystem for Android podría funcionar lento o inestable.",
     "status_missing_features": "Faltan características de Windows por activar; se habilitarán durante la instalación.",
     "status_unsupported": "Entorno no compatible detectado. Usa la selección manual si lo necesitas.",
     "override_button": "Seleccionar otra versión",
@@ -34,7 +36,9 @@
     "section_title": "Variante de WSA y Apps Post-Instalación",
     "include_gapps": "Incluir Google Play Store (GApps)",
     "include_gapps_hint": "Descarga el release LTS de MustardChef/WSABuilds con Google Play Services en lugar de NoGApps.",
-    "post_install_title": "Post-instalación (se instalan vía ADB tras registrar WSA)",
+    "enable_developer_mode": "Activar Modo de desarrollador automáticamente",
+    "enable_developer_mode_hint": "Necesario para instalar aplicaciones .apk desde fuera de Google Play Store.",
+    "post_install_title": "Post-instalación (se abren con WSA PacMan tras registrar WSA)",
     "associate_apk_files": "Instalar WSA PacMan (Instalador .apk y .xapk con doble clic)",
     "add_shortcuts_desktop": "Agregar tiendas y APKs instalados al Escritorio",
     "add_shortcuts_taskbar": "Agregar tiendas y APKs instalados a la Barra de tareas",
@@ -90,5 +94,23 @@
     "not_installed": "Sin instalar",
     "partially_installed": "Parcialmente instalado",
     "installed_ok": "Instalado correctamente"
+  },
+  "dev_mode_dialog": {
+    "title": "Activar Modo de desarrollador",
+    "body": "No se pudo activar el Modo de desarrollador automáticamente.\n\n1) Abre Configuración avanzada (Advanced settings)\n2) Activa Modo de desarrollador (Developer mode)\n3) Vuelve aquí (TINAE lo detectará automáticamente).",
+    "open_settings": "Abrir Configuración WSA",
+    "verify_now": "Verificar ahora",
+    "skip": "Omitir",
+    "skip_warning": "Advertencia: Sin Modo de desarrollador no podrás instalar archivos .apk fuera de Google Play Store."
+  },
+  "btn": {
+    "fix": "Solucionar",
+    "final_step": "Último paso"
+  },
+  "final_step": {
+    "title": "Falta un último paso",
+    "instructions": "1. Abre PowerShell (o Terminal de Windows).\n2. Pega el comando de abajo y presiona Enter (se cerrará solo al terminar).\n3. Regresa aquí y pulsa Verificar instalación.",
+    "copy_btn": "Copiar comando",
+    "copied": "¡Copiado!"
   }
 }

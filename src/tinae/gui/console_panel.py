@@ -37,64 +37,46 @@ class ConsolePanel(ctk.CTkFrame):
         on_verify: Callable[[], None],
         on_open_logs: Callable[[], None],
         on_launch_wsa: Callable[[], None],
+        on_fix: Optional[Callable[[], None]] = None,
     ) -> None:
         super().__init__(master, corner_radius=10)
         self._i18n = i18n
+        self._on_install = on_install
+        self._on_continue = on_continue
         self._is_running = False
+        self._is_indeterminate = False
         self._install_state: InstallButtonState = "ready"
         self._last_report: Optional[InstallationStatusReport] = None
         self._transient_state: Optional[InstallationState] = InstallationState.CALCULATING
 
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1)
+        self.grid_rowconfigure(2, weight=1, minsize=110)
 
         controls_row = ctk.CTkFrame(self, fg_color="transparent")
-        controls_row.grid(row=0, column=0, sticky="ew", padx=16, pady=(12, 8))
-        controls_row.grid_columnconfigure(2, weight=1)
+        controls_row.grid(row=0, column=0, sticky="ew", padx=16, pady=(10, 6))
+        controls_row.grid_columnconfigure(1, weight=1)
 
-        self._install_button = ctk.CTkButton(
+        self._primary_button = ctk.CTkButton(
             controls_row,
             text="",
-            width=125,
-            height=36,
-            font=ctk.CTkFont(size=14, weight="bold"),
-            command=on_install,
-        )
-        self._install_button.grid(row=0, column=0, padx=(0, 6))
-
-        self._continue_button = ctk.CTkButton(
-            controls_row,
-            text="",
-            width=145,
-            height=36,
+            width=165,
+            height=34,
             font=ctk.CTkFont(size=13, weight="bold"),
-            fg_color=("gray65", "gray30"),
-            command=on_continue,
-            state="disabled",
+            command=self._handle_primary_click,
         )
-        self._continue_button.grid(row=0, column=1, padx=(0, 6))
+        self._primary_button.grid(row=0, column=0, padx=(0, 6))
 
         self._cancel_button = ctk.CTkButton(
             controls_row,
             text="",
             width=85,
-            height=36,
+            height=34,
             fg_color=("gray60", "gray30"),
             hover_color=("#DC2626", "#991B1B"),
             command=on_cancel,
             state="disabled",
         )
-        self._cancel_button.grid(row=0, column=2, sticky="w", padx=(0, 6))
-
-        self._verify_button = ctk.CTkButton(
-            controls_row,
-            text="",
-            width=130,
-            height=32,
-            fg_color=("gray65", "gray28"),
-            command=on_verify,
-        )
-        self._verify_button.grid(row=0, column=3, padx=(0, 6))
+        self._cancel_button.grid(row=0, column=1, sticky="w", padx=(0, 6))
 
         self._uninstall_button = ctk.CTkButton(
             controls_row,
@@ -105,29 +87,17 @@ class ConsolePanel(ctk.CTkFrame):
             hover_color=("#991B1B", "#991B1B"),
             command=on_uninstall,
         )
-        self._uninstall_button.grid(row=0, column=4, padx=(0, 6))
-
-        self._launch_wsa_button = ctk.CTkButton(
-            controls_row,
-            text="",
-            width=100,
-            height=32,
-            fg_color=("#16A34A", "#15803D"),
-            hover_color=("#15803D", "#166534"),
-            command=on_launch_wsa,
-            state="disabled",
-        )
-        self._launch_wsa_button.grid(row=0, column=5, padx=(0, 6))
+        self._uninstall_button.grid(row=0, column=2, padx=(0, 6))
 
         self._open_logs_button = ctk.CTkButton(
             controls_row,
             text="",
-            width=120,
+            width=130,
             height=32,
             fg_color=("gray70", "gray28"),
             command=on_open_logs,
         )
-        self._open_logs_button.grid(row=0, column=6, padx=(0, 6))
+        self._open_logs_button.grid(row=0, column=3, padx=(0, 6))
 
         self._clear_button = ctk.CTkButton(
             controls_row,
@@ -137,7 +107,7 @@ class ConsolePanel(ctk.CTkFrame):
             fg_color=("gray70", "gray28"),
             command=self.clear,
         )
-        self._clear_button.grid(row=0, column=7)
+        self._clear_button.grid(row=0, column=4)
 
         progress_row = ctk.CTkFrame(self, fg_color="transparent")
         progress_row.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 8))
@@ -158,27 +128,34 @@ class ConsolePanel(ctk.CTkFrame):
         self._textbox = ctk.CTkTextbox(
             self,
             wrap="none",
+            height=110,
             font=ctk.CTkFont(family="Consolas", size=12),
             fg_color=("#111827", "#0B0F19"),
             text_color=("#E5E7EB", "#E5E7EB"),
             state="disabled",
         )
-        self._textbox.grid(row=2, column=0, sticky="nsew", padx=16, pady=(0, 10))
+        self._textbox.grid(row=2, column=0, sticky="nsew", padx=16, pady=(0, 8))
+
+        status_row = ctk.CTkFrame(self, fg_color="transparent")
+        status_row.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 10))
+        status_row.grid_columnconfigure(0, weight=1)
 
         self._banner_frame = ctk.CTkFrame(
-            self, corner_radius=8, fg_color=_STATUS_COLORS[InstallationState.CALCULATING]
+            status_row,
+            corner_radius=8,
+            fg_color=_STATUS_COLORS[InstallationState.CALCULATING],
         )
-        self._banner_frame.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 14))
-        self._banner_frame.grid_columnconfigure(0, weight=1)
+        self._banner_frame.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        self._banner_frame.grid_columnconfigure(1, weight=1)
 
         self._banner_title = ctk.CTkLabel(
             self._banner_frame,
             text="",
-            font=ctk.CTkFont(size=16, weight="bold"),
+            font=ctk.CTkFont(size=14, weight="bold"),
             text_color="#FFFFFF",
             anchor="w",
         )
-        self._banner_title.grid(row=0, column=0, sticky="w", padx=16, pady=(10, 2))
+        self._banner_title.grid(row=0, column=0, sticky="w", padx=(12, 8), pady=6)
 
         self._banner_detail = ctk.CTkLabel(
             self._banner_frame,
@@ -187,9 +164,37 @@ class ConsolePanel(ctk.CTkFrame):
             text_color="#F3F4F6",
             anchor="w",
         )
-        self._banner_detail.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 10))
+        self._banner_detail.grid(row=0, column=1, sticky="ew", padx=(0, 12), pady=6)
+
+        self._verify_button = ctk.CTkButton(
+            status_row,
+            text="",
+            width=140,
+            height=34,
+            fg_color=("gray65", "gray28"),
+            command=on_verify,
+        )
+        self._verify_button.grid(row=0, column=1, sticky="e")
+
+        self._fix_button = ctk.CTkButton(
+            status_row,
+            text="",
+            width=110,
+            height=34,
+            fg_color=("#D97706", "#B45309"),
+            hover_color=("#B45309", "#92400E"),
+            command=on_fix if on_fix is not None else (lambda: None),
+        )
+        self._fix_button.grid(row=0, column=2, sticky="e", padx=(6, 0))
+        self._fix_button.grid_remove()
 
         self.refresh_texts()
+
+    def _handle_primary_click(self) -> None:
+        if self._install_state == "resume_pending":
+            self._on_continue()
+        else:
+            self._on_install()
 
     def append_record(self, record: LogRecord) -> None:
         """Append a formatted ``LogRecord`` to the read-only terminal box."""
@@ -203,26 +208,36 @@ class ConsolePanel(ctk.CTkFrame):
         detail = f" ({progress.detail})" if progress.detail else ""
         self._status_label.configure(text=f"{progress.message}{detail}")
         if progress.percent is not None:
+            if self._is_indeterminate:
+                self._progress_bar.stop()
+                self._progress_bar.configure(mode="determinate")
+                self._is_indeterminate = False
             self._progress_bar.set(max(0.0, min(1.0, progress.percent / 100.0)))
+        elif not self._is_indeterminate:
+            self._progress_bar.configure(mode="indeterminate")
+            self._progress_bar.start()
+            self._is_indeterminate = True
 
     def set_install_state(self, state: InstallButtonState) -> None:
         """Apply one of the 3 install button states: ready, resume_pending, already_installed."""
         self._install_state = state
-        if state == "already_installed":
-            self._launch_wsa_button.configure(state="normal")
         self.refresh_texts()
 
     def set_running(self, running: bool, *, uninstalling: bool = False) -> None:
         """Toggle install/cancel/uninstall button states during operations."""
         self._is_running = running
+        if not running and self._is_indeterminate:
+            self._progress_bar.stop()
+            self._progress_bar.configure(mode="determinate")
+            self._is_indeterminate = False
         self._cancel_button.configure(
             state="normal" if (running and not uninstalling) else "disabled"
         )
         self.refresh_texts()
 
     def set_wsa_ready(self, ready: bool) -> None:
-        """Enable or disable the Launch WSA button."""
-        self._launch_wsa_button.configure(state="normal" if ready else "disabled")
+        """No-op kept for backward compatibility (Launch WSA button removed)."""
+        del ready
 
     def set_status_state(self, state: InstallationState) -> None:
         """Display a transient status state (Calculating... / Verifying...)."""
@@ -257,6 +272,14 @@ class ConsolePanel(ctk.CTkFrame):
         else:
             self._banner_detail.configure(text="")
 
+        if (
+            self._transient_state is None
+            and state == InstallationState.PARTIALLY_INSTALLED
+        ):
+            self._fix_button.grid()
+        else:
+            self._fix_button.grid_remove()
+
     def clear(self) -> None:
         """Clear all text from the console view."""
         self._textbox.configure(state="normal")
@@ -266,35 +289,20 @@ class ConsolePanel(ctk.CTkFrame):
     def refresh_texts(self) -> None:
         """Refresh all localized button labels and state styling."""
         if self._is_running:
-            self._install_button.configure(
+            self._primary_button.configure(
                 text=self._i18n.t("actions.installing_button"),
                 state="disabled",
             )
-            self._continue_button.configure(
-                text=self._i18n.t("actions.continue_finish_button"),
-                state="disabled",
-                fg_color=("gray65", "gray30"),
-            )
             self._uninstall_button.configure(state="disabled")
         elif self._install_state == "already_installed":
-            self._install_button.configure(
+            self._primary_button.configure(
                 text=self._i18n.t("actions.already_installed_button"),
-                state="disabled",
-                fg_color=("gray65", "gray30"),
-            )
-            self._continue_button.configure(
-                text=self._i18n.t("actions.continue_finish_button"),
                 state="disabled",
                 fg_color=("gray65", "gray30"),
             )
             self._uninstall_button.configure(state="normal")
         elif self._install_state == "resume_pending":
-            self._install_button.configure(
-                text=self._i18n.t("actions.install_button"),
-                state="disabled",
-                fg_color=("gray65", "gray30"),
-            )
-            self._continue_button.configure(
+            self._primary_button.configure(
                 text=self._i18n.t("actions.continue_finish_button"),
                 state="normal",
                 fg_color=("#2563EB", "#2563EB"),
@@ -302,15 +310,10 @@ class ConsolePanel(ctk.CTkFrame):
             )
             self._uninstall_button.configure(state="normal")
         else:
-            self._install_button.configure(
+            self._primary_button.configure(
                 text=self._i18n.t("actions.install_button"),
                 state="normal",
                 fg_color=("#1F6AA5", "#1F6AA5"),
-            )
-            self._continue_button.configure(
-                text=self._i18n.t("actions.continue_finish_button"),
-                state="disabled",
-                fg_color=("gray65", "gray30"),
             )
             self._uninstall_button.configure(state="normal")
 
@@ -318,9 +321,12 @@ class ConsolePanel(ctk.CTkFrame):
             text=self._i18n.t("actions.verify_button"),
             state="disabled" if self._is_running else "normal",
         )
+        self._fix_button.configure(
+            text=self._i18n.t("btn.final_step"),
+            state="disabled" if self._is_running else "normal",
+        )
         self._uninstall_button.configure(text=self._i18n.t("actions.uninstall_button"))
         self._cancel_button.configure(text=self._i18n.t("actions.cancel_button"))
-        self._launch_wsa_button.configure(text=self._i18n.t("actions.launch_wsa_button"))
         self._open_logs_button.configure(text=self._i18n.t("actions.open_logs_button"))
         self._clear_button.configure(text=self._i18n.t("console.clear_button"))
         self._render_status_banner()

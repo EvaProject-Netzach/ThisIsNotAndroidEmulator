@@ -1,23 +1,24 @@
-"""Post-installation APK queue management and portable WSA PacMan setup."""
+"""Post-installation APK deployment via portable WSA PacMan."""
 
 from __future__ import annotations
 
 import ctypes
 import os
 import shutil
+import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
 import requests
 
-from .adb_manager import DEFAULT_WSA_ADB_ADDRESS, install_apk
 from .downloader import download_file
 from .extractor import extract_zip
 from .logger import DualLogger
 from .models import InstallConfig
 from .paths import get_app_data_dir, get_downloads_dir
-from .runner import CommandRunner
 
 try:
     import winreg  # type: ignore[import-not-found]
@@ -89,7 +90,7 @@ def register_apk_association(
     exe_path: Path,
     command: Optional[str] = None,
 ) -> None:
-    """Associate ``.apk`` and ``.xapk`` with ``wsa_pacman.exe`` via ``winreg``."""
+    """Associate ``.apk`` and ``.xapk`` with ``WSA-pacman.exe`` via ``winreg``."""
     if winreg is None:
         logger.warning(
             "winreg unavailable; skipping .apk/.xapk file association.",
@@ -133,6 +134,18 @@ def register_apk_association(
         ) as icon_key:
             winreg.SetValueEx(icon_key, "", 0, winreg.REG_SZ, icon_value)
 
+        real_bin = Path(
+            os.environ.get("NUITKA_ONEFILE_BINARY") or os.path.abspath(sys.argv[0])
+        )
+        if real_bin.suffix.lower() == ".exe" and real_bin.is_file():
+            persistent_exe = get_app_data_dir() / "TINAE.exe"
+            persistent_exe.parent.mkdir(parents=True, exist_ok=True)
+            if real_bin.resolve() != persistent_exe.resolve():
+                shutil.copy2(real_bin, persistent_exe)
+            open_cmd = f'"{persistent_exe}" --open-apk "%1"'
+        else:
+            open_cmd = f'"{sys.executable}" -m tinae.main --open-apk "%1"'
+
         with winreg.CreateKeyEx(
             winreg.HKEY_CURRENT_USER,
             rf"Software\Classes\{APK_PROGID}\shell\open\command",
@@ -167,7 +180,24 @@ def unregister_apk_association(logger: DualLogger) -> None:
         )
 
     _notify_shell_assoc_changed()
-    logger.info("Removed .apk, .xapk, and WSA PacMan registry associations.", source="store_manager")
+    logger.info(
+        "Removed .apk, .xapk, and WSA PacMan registry associations.",
+        source="store_manager",
+    )
+
+
+def find_wsa_pacman_executable(
+    app_data_dir: Optional[Path] = None,
+) -> Optional[Path]:
+    """Locate ``WSA-pacman.exe`` inside ``%LOCALAPPDATA%\\TINAE\\wsa-pacman``."""
+    data_root = app_data_dir if app_data_dir is not None else get_app_data_dir()
+    pacman_dir = data_root / "wsa-pacman"
+    if not pacman_dir.is_dir():
+        return None
+    return next(
+        (p for p in sorted(pacman_dir.rglob("*.exe")) if "pacman" in p.name.lower()),
+        None,
+    )
 
 
 def resolve_wsa_pacman_portable_url(
@@ -222,6 +252,21 @@ def resolve_wsa_pacman_portable_url(
     )
 
 
+def terminate_pacman_processes() -> None:
+    """Silently terminate ``adb.exe`` and ``WSA-pacman.exe`` to release file locks."""
+    for image_name in ("adb.exe", "WSA-pacman.exe"):
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/IM", image_name, "/T"],
+                check=False,
+                capture_output=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:
+            pass
+    time.sleep(0.5)
+
+
 def install_wsa_pacman_portable(
     logger: DualLogger,
     *,
@@ -247,14 +292,12 @@ def install_wsa_pacman_portable(
         source="store_manager",
     )
 
+    terminate_pacman_processes()
     if pacman_dir.exists():
         shutil.rmtree(pacman_dir, ignore_errors=True)
     extract_zip(zip_path, pacman_dir, logger, cancel_event=cancel_event)
 
-    wsa_pacman_exe = next(
-        (p for p in sorted(pacman_dir.rglob("*.exe")) if "pacman" in p.name.lower()),
-        None,
-    )
+    wsa_pacman_exe = find_wsa_pacman_executable(data_root)
     if wsa_pacman_exe is None:
         raise StoreManagerError(
             f"WSA PacMan executable (*pacman*.exe) not found inside: {pacman_dir}"
@@ -262,6 +305,27 @@ def install_wsa_pacman_portable(
 
     register_apk_association(logger, exe_path=wsa_pacman_exe)
     return wsa_pacman_exe
+
+
+def ensure_wsa_pacman_portable(
+    logger: DualLogger,
+    *,
+    app_data_dir: Optional[Path] = None,
+    downloads_dir: Optional[Path] = None,
+    session: Optional[requests.Session] = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> Path:
+    """Return existing ``WSA-pacman.exe`` or download/extract portable release."""
+    existing = find_wsa_pacman_executable(app_data_dir)
+    if existing is not None:
+        return existing
+    return install_wsa_pacman_portable(
+        logger,
+        app_data_dir=app_data_dir,
+        downloads_dir=downloads_dir,
+        session=session,
+        cancel_event=cancel_event,
+    )
 
 
 def resolve_aurora_apk_url(
@@ -302,21 +366,29 @@ def resolve_aurora_apk_url(
 
 def deploy_post_install_apps(
     config: InstallConfig,
-    adb_path: Path,
-    runner: CommandRunner,
     logger: DualLogger,
     *,
-    address: str = DEFAULT_WSA_ADB_ADDRESS,
+    app_data_dir: Optional[Path] = None,
     downloads_dir: Optional[Path] = None,
     session: Optional[requests.Session] = None,
     cancel_event: Optional[threading.Event] = None,
 ) -> list[Path]:
-    """Download selected official stores and install all queued APKs sequentially."""
-    dl_dir = downloads_dir if downloads_dir is not None else get_downloads_dir()
-    apk_queue: list[Path] = []
+    """Download selected APKs to ``cache/apks`` and open each in ``WSA-pacman.exe``."""
+    data_root = app_data_dir if app_data_dir is not None else get_app_data_dir()
+    apks_dir = data_root / "cache" / "apks"
+    apks_dir.mkdir(parents=True, exist_ok=True)
 
+    wsa_pacman_exe = ensure_wsa_pacman_portable(
+        logger,
+        app_data_dir=data_root,
+        downloads_dir=downloads_dir,
+        session=session,
+        cancel_event=cancel_event,
+    )
+
+    apk_queue: list[Path] = []
     if config.install_fdroid:
-        fdroid_apk = dl_dir / "F-Droid.apk"
+        fdroid_apk = apks_dir / "F-Droid.apk"
         download_file(
             FDROID_APK_URL,
             fdroid_apk,
@@ -329,7 +401,7 @@ def deploy_post_install_apps(
 
     if config.install_aurora:
         aurora_url = resolve_aurora_apk_url(logger, session=session)
-        aurora_apk = dl_dir / "AuroraStore.apk"
+        aurora_apk = apks_dir / "AuroraStore.apk"
         download_file(
             aurora_url,
             aurora_apk,
@@ -345,11 +417,19 @@ def deploy_post_install_apps(
             raise StoreManagerError(f"Custom APK not found: {custom_apk}")
         apk_queue.append(custom_apk)
 
-    installed: list[Path] = []
+    opened: list[Path] = []
     for apk_path in apk_queue:
         if cancel_event is not None and cancel_event.is_set():
             raise StoreManagerError("Post-install APK deployment cancelled by user.")
-        install_apk(adb_path, apk_path, runner, logger, address=address)
-        installed.append(apk_path)
+        logger.info(
+            f"Opening {apk_path.name} in WSA PacMan...",
+            source="store_manager",
+        )
+        subprocess.run(
+            [str(wsa_pacman_exe), str(apk_path)],
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        opened.append(apk_path)
 
-    return installed
+    return opened

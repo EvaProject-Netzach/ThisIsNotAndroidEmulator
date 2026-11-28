@@ -62,7 +62,7 @@ def test_run_uninstall_cleans_processes_appx_pacman_and_artifacts(
 
     cmds = [call.args[0] for call in runner.run.call_args_list]
     assert ["taskkill", "/F", "/IM", "WsaClient.exe"] in cmds
-    assert ["taskkill", "/F", "/IM", "adb.exe"] in cmds
+    assert ["taskkill", "/F", "/IM", "WSA-pacman.exe"] in cmds
     assert [
         str(pacman_uninst),
         "/VERYSILENT",

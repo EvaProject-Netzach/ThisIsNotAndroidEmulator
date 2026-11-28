@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "language_name": "Polski",
+    "language_code": "pl"
+  },
+  "app": {
+    "title": "TINAE",
+    "language_label": "Język",
+    "subtitle": "To nie jest emulator Androida",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "Język"
+  },
+  "env": {
+    "section_title": "Wykryte środowisko",
+    "os_label": "System operacyjny",
+    "arch_label": "Architektura",
+    "build_label": "Kompilacja Windows",
+    "virtualization_label": "Wirtualizacja",
+    "dism_label": "Funkcje DISM",
+    "target_label": "Docelowa kompilacja",
+    "manual_override_badge": "Wybór ręczny",
+    "status_ready": "System gotowy do instalacji Windows Subsystem for Android (WSA).",
+    "low_ram_warning": "Ostrzeżenie: wykryto mniej niż 8 GB RAM. Instalacja jest dozwolona, ale Windows Subsystem for Android może działać wolno lub niestabilnie.",
+    "status_missing_features": "Niektóre funkcje systemu Windows są wyłączone i zostaną włączone podczas instalacji.",
+    "status_unsupported": "Wykryto nieobsługiwane środowisko. W razie potrzeby użyj wyboru ręcznego.",
+    "override_button": "Wybierz inną wersję",
+    "override_dialog_title": "Wybierz docelową kompilację Windows",
+    "override_reset": "Użyj wykrytej automatycznie",
+    "enabled": "Włączono",
+    "disabled": "Wyłączono",
+    "unknown": "Nieznane"
+  },
+  "options": {
+    "section_title": "Wariant WSA i aplikacje po instalacji",
+    "include_gapps": "Dołącz Google Play Store (GApps)",
+    "include_gapps_hint": "Pobiera wydanie LTS MustardChef/WSABuilds z Google Play Services zamiast NoGApps.",
+    "enable_developer_mode": "Automatycznie włącz Tryb dewelopera",
+    "enable_developer_mode_hint": "Wymagane do instalowania aplikacji .apk spoza Google Play Store.",
+    "post_install_title": "Po instalacji (otwierane przez WSA PacMan po rejestracji)",
+    "associate_apk_files": "Zainstaluj WSA PacMan (instalator .apk i .xapk przez dwuklik)",
+    "add_shortcuts_desktop": "Dodaj zainstalowane sklepy i APK na Pulpit",
+    "add_shortcuts_taskbar": "Dodaj zainstalowane sklepy i APK na Pasek zadań",
+    "install_fdroid": "F-Droid (oficjalne pobieranie)",
+    "install_aurora": "Aurora Store (oficjalne pobieranie)",
+    "install_custom_apk": "Wybierz własny .apk",
+    "select_apk_button": "Przeglądaj .apk...",
+    "no_apk_selected": "Nie wybrano własnego APK",
+    "custom_apk_disclaimer": "Własne pliki APK instalujesz na własne ryzyko."
+  },
+  "actions": {
+    "install_button": "Zainstaluj",
+    "installing_button": "Instalowanie...",
+    "already_installed_button": "Już zainstalowano",
+    "continue_finish_button": "Kontynuuj i zakończ",
+    "uninstall_button": "Odinstaluj WSA",
+    "uninstalling_button": "Odinstalowywanie...",
+    "cancel_button": "Anuluj",
+    "launch_wsa_button": "Uruchom WSA",
+    "verify_button": "Sprawdź instalację",
+    "open_logs_button": "Otwórz folder logów"
+  },
+  "console": {
+    "section_title": "Konsola wykonania",
+    "clear_button": "Wyczyść"
+  },
+  "messages": {
+    "confirm_uac_required": "Wymagane są uprawnienia administratora, aby włączyć funkcje Windows i zarejestrować WSA.",
+    "reboot_required": "Funkcje Windows zostały włączone. Uruchom ponownie komputer i otwórz TINAE, aby dokończyć.",
+    "install_success": "Instalacja WSA zakończona pomyślnie.",
+    "install_failed": "Instalacja nie powiodła się: {error}",
+    "uninstall_success": "Komponenty WSA i TINAE zostały pomyślnie odinstalowane.",
+    "uninstall_failed": "Odinstalowanie nie powiodło się: {error}"
+  },
+  "uninstall_dialog": {
+    "title": "Odinstaluj WSA",
+    "message": "Spowoduje to zatrzymanie i usunięcie Windows Subsystem for Android, WSA PacMan oraz lokalnych plików TINAE.",
+    "revert_features_checkbox": "Przywróć również wirtualizację Windows (DISM) i zasady sideloadingu (wymaga ponownego uruchomienia)",
+    "wsl_warning": "Uwaga: wyłączenie VirtualMachinePlatform lub HypervisorPlatform może wpłynąć na WSL2 lub Docker Desktop.",
+    "confirm_button": "Odinstaluj",
+    "cancel_button": "Anuluj"
+  },
+  "reboot_dialog": {
+    "title": "Wymagane ponowne uruchomienie",
+    "message": "Włączono funkcje wirtualizacji Windows. Przed rejestracją WSA wymagane jest ponowne uruchomienie.",
+    "auto_resume_checkbox": "Zapisz moje opcje, aby kontynuować po ponownym otwarciu TINAE",
+    "restart_now": "Uruchom ponownie teraz",
+    "later": "Później"
+  },
+  "status": {
+    "calculating": "Obliczanie...",
+    "verifying": "Sprawdzanie...",
+    "not_installed": "Niezainstalowano",
+    "partially_installed": "Częściowo zainstalowano",
+    "installed_ok": "Zainstalowano poprawnie"
+  },
+  "dev_mode_dialog": {
+    "title": "Włącz Tryb dewelopera",
+    "body": "Nie udało się automatycznie włączyć Trybu dewelopera.\n\n1) Otwórz Ustawienia zaawansowane (Advanced settings)\n2) Włącz Tryb dewelopera (Developer mode)\n3) Wróć tutaj (TINAE wykryje to automatycznie).",
+    "open_settings": "Otwórz ustawienia WSA",
+    "verify_now": "Sprawdź teraz",
+    "skip": "Pomiń",
+    "skip_warning": "Ostrzeżenie: bez Trybu dewelopera nie będzie można instalować plików .apk spoza Google Play Store."
+  },
+  "btn": {
+    "fix": "Napraw",
+    "final_step": "Ostatni krok"
+  },
+  "final_step": {
+    "title": "Jeszcze jeden krok",
+    "instructions": "1. Otwórz PowerShell (lub Terminal Windows).\n2. Wklej poniższe polecenie i naciśnij Enter (zamknie się samo).\n3. Wróć tutaj i kliknij Sprawdź instalację.",
+    "copy_btn": "Kopiuj polecenie",
+    "copied": "Skopiowano!"
+  }
+}

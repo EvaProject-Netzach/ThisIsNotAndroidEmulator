@@ -120,6 +120,7 @@ class InstallConfig:
 
     target: TargetPlatform
     include_gapps: bool = True
+    enable_developer_mode: bool = True
     associate_apk_files: bool = True
     add_shortcuts_desktop: bool = True
     add_shortcuts_taskbar: bool = True
@@ -129,7 +130,7 @@ class InstallConfig:
     work_dir: Optional[Path] = None
 
     @property
-    def requires_adb(self) -> bool:
+    def has_post_install_apks(self) -> bool:
         """Return True if any post-install APK/store option is enabled."""
         return (
             self.install_fdroid

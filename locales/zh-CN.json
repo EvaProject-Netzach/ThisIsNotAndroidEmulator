@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "language_name": "简体中文",
+    "language_code": "zh-CN"
+  },
+  "app": {
+    "title": "TINAE",
+    "language_label": "语言",
+    "subtitle": "这不是 Android 模拟器",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "语言"
+  },
+  "env": {
+    "section_title": "检测到的环境",
+    "os_label": "操作系统",
+    "arch_label": "架构",
+    "build_label": "Windows 版本",
+    "virtualization_label": "虚拟化",
+    "dism_label": "DISM 功能",
+    "target_label": "目标版本",
+    "manual_override_badge": "手动选择",
+    "status_ready": "系统已准备好安装 Windows Subsystem for Android (WSA)。",
+    "low_ram_warning": "警告：检测到内存低于 8 GB。允许安装，但 Windows Subsystem for Android 可能会运行缓慢或不稳定。",
+    "status_missing_features": "部分 Windows 功能已禁用，将在安装过程中启用。",
+    "status_unsupported": "检测到不支持的环境。如有需要请手动选择。",
+    "override_button": "选择其他版本",
+    "override_dialog_title": "选择目标 Windows 版本",
+    "override_reset": "使用自动检测",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "unknown": "未知"
+  },
+  "options": {
+    "section_title": "WSA 变体与安装后应用",
+    "include_gapps": "包含 Google Play Store (GApps)",
+    "include_gapps_hint": "下载带有 Google Play 服务的 MustardChef/WSABuilds LTS 版本，而非 NoGApps。",
+    "enable_developer_mode": "自动启用开发人员模式",
+    "enable_developer_mode_hint": "从 Google Play Store 以外安装 .apk 应用所必需。",
+    "post_install_title": "安装后操作（注册后通过 WSA PacMan 打开）",
+    "associate_apk_files": "安装 WSA PacMan（双击安装 .apk 和 .xapk）",
+    "add_shortcuts_desktop": "将已安装的商店和 APK 添加到桌面",
+    "add_shortcuts_taskbar": "将已安装的商店和 APK 添加到任务栏",
+    "install_fdroid": "F-Droid（官方下载）",
+    "install_aurora": "Aurora Store（官方下载）",
+    "install_custom_apk": "选择自定义 .apk",
+    "select_apk_button": "浏览 .apk...",
+    "no_apk_selected": "未选择自定义 APK",
+    "custom_apk_disclaimer": "安装自定义 APK 需自行承担风险。"
+  },
+  "actions": {
+    "install_button": "安装",
+    "installing_button": "正在安装...",
+    "already_installed_button": "已安装",
+    "continue_finish_button": "继续并完成",
+    "uninstall_button": "卸载 WSA",
+    "uninstalling_button": "正在卸载...",
+    "cancel_button": "取消",
+    "launch_wsa_button": "启动 WSA",
+    "verify_button": "验证安装",
+    "open_logs_button": "打开日志文件夹"
+  },
+  "console": {
+    "section_title": "实时执行控制台",
+    "clear_button": "清除"
+  },
+  "messages": {
+    "confirm_uac_required": "启用 Windows 功能和注册 WSA 需要管理员权限。",
+    "reboot_required": "已启用 Windows 功能。请重启电脑并再次运行 TINAE 以完成安装。",
+    "install_success": "WSA 安装成功完成。",
+    "install_failed": "安装失败：{error}",
+    "uninstall_success": "WSA 和 TINAE 组件已成功卸载。",
+    "uninstall_failed": "卸载失败：{error}"
+  },
+  "uninstall_dialog": {
+    "title": "卸载 WSA",
+    "message": "这将停止并移除 Windows Subsystem for Android、WSA PacMan 和 TINAE 本地文件。",
+    "revert_features_checkbox": "同时还原 Windows 虚拟化 (DISM) 和旁加载策略（需要重启）",
+    "wsl_warning": "注意：禁用 VirtualMachinePlatform 或 HypervisorPlatform 可能会影响 WSL2 或 Docker Desktop。",
+    "confirm_button": "卸载",
+    "cancel_button": "取消"
+  },
+  "reboot_dialog": {
+    "title": "需要重启",
+    "message": "已启用 Windows 虚拟化功能。注册 WSA 前需要重启系统。",
+    "auto_resume_checkbox": "保存我的选项以便重新打开 TINAE 时继续",
+    "restart_now": "立即重启",
+    "later": "稍后"
+  },
+  "status": {
+    "calculating": "计算中...",
+    "verifying": "验证中...",
+    "not_installed": "未安装",
+    "partially_installed": "部分安装",
+    "installed_ok": "已正确安装"
+  },
+  "dev_mode_dialog": {
+    "title": "启用开发人员模式",
+    "body": "无法自动开启开发人员模式。\n\n1) 打开高级设置 (Advanced settings)\n2) 开启开发人员模式 (Developer mode)\n3) 返回此处（TINAE 将自动检测）。",
+    "open_settings": "打开 WSA 设置",
+    "verify_now": "立即验证",
+    "skip": "跳过",
+    "skip_warning": "警告：未开启开发人员模式将无法从 Google Play Store 以外安装 .apk 文件。"
+  },
+  "btn": {
+    "fix": "修复",
+    "final_step": "最后一步"
+  },
+  "final_step": {
+    "title": "还差最后一步",
+    "instructions": "1. 打开 PowerShell（或 Windows 终端）。\n2. 粘贴下方命令并按 Enter（完成后会自动关闭）。\n3. 返回此处并点击验证安装。",
+    "copy_btn": "复制命令",
+    "copied": "已复制！"
+  }
+}

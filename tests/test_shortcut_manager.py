@@ -1,4 +1,4 @@
-"""Unit tests for core.shortcut_manager Desktop/Taskbar .lnk creation and cleanup."""
+"""Unit tests for core.shortcut_manager Start Menu .lnk copying and cleanup."""
 
 from __future__ import annotations
 
@@ -12,9 +12,15 @@ from tinae.core.shortcut_manager import (
     AppShortcutTarget,
     build_shortcut_targets,
     create_app_shortcuts,
-    list_third_party_packages,
+    normalize_shortcut_name,
     remove_created_shortcuts,
+    snapshot_start_menu_shortcuts,
 )
+
+
+def test_normalize_shortcut_name_handles_nbsp() -> None:
+    """normalize_shortcut_name replaces \\u00a0 with regular spaces."""
+    assert normalize_shortcut_name("Play\u00a0Store") == "play store"
 
 
 def test_build_shortcut_targets_includes_selected_stores_and_custom_apks() -> None:
@@ -29,38 +35,31 @@ def test_build_shortcut_targets_includes_selected_stores_and_custom_apks() -> No
     targets = build_shortcut_targets(config, discovered_custom_packages=custom)
 
     assert [(t.display_name, t.package_name) for t in targets] == [
-        ("Google Play Store", "com.android.vending"),
+        ("Play Store", "com.android.vending"),
         ("F-Droid", "org.fdroid.fdroid"),
         ("Aurora Store", "com.aurora.store"),
         ("MyApp", "com.example.app"),
     ]
 
 
-def test_list_third_party_packages_parses_adb_pm_output(tmp_path: Path) -> None:
-    """list_third_party_packages extracts package names from pm list packages -3."""
-    runner = MagicMock()
-    runner.run.return_value = CommandResult(
-        command=["adb"],
-        returncode=0,
-        stdout="package:org.fdroid.fdroid\npackage:com.example.game\n",
-        stderr="",
-    )
-    pkgs = list_third_party_packages(tmp_path / "adb.exe", runner)
-    assert pkgs == {"org.fdroid.fdroid", "com.example.game"}
-
-
-def test_create_and_remove_app_shortcuts_copies_start_menu_icons(
+def test_create_and_remove_app_shortcuts_copies_nbsp_and_new_links(
     tmp_path: Path,
 ) -> None:
-    """create_app_shortcuts copies native WSA Start Menu .lnk files when available."""
-    wsa_dir = tmp_path / "WSA" / "WsaClient"
-    wsa_dir.mkdir(parents=True)
-    (wsa_dir / "WsaClient.exe").write_bytes(b"stub")
-
+    """create_app_shortcuts copies real Start Menu .lnk files including NBSP names."""
     start_menu_dir = tmp_path / "StartMenu" / "Programs"
     start_menu_dir.mkdir(parents=True)
-    native_play_lnk = start_menu_dir / "Google Play Store.lnk"
-    native_play_lnk.write_bytes(b"native-lnk-with-android-icon")
+    existing_unrelated = start_menu_dir / "Notepad.lnk"
+    existing_unrelated.write_bytes(b"unrelated")
+
+    initial_snapshot = snapshot_start_menu_shortcuts(start_menu_dir)
+
+    # Simulate WSA creating Play\u00a0Store.lnk, excluded Google.lnk, and F-Droid.lnk
+    play_lnk = start_menu_dir / "Play\u00a0Store.lnk"
+    play_lnk.write_bytes(b"native-play-store-lnk")
+    (start_menu_dir / "Google.lnk").write_bytes(b"excluded-google-gear")
+    (start_menu_dir / "Windows Subsystem for Android.lnk").write_bytes(b"excluded-wsa")
+    new_app_lnk = start_menu_dir / "F-Droid.lnk"
+    new_app_lnk.write_bytes(b"native-fdroid-lnk")
 
     desk_dir = tmp_path / "Desktop"
     tbar_dir = tmp_path / "Taskbar"
@@ -76,6 +75,7 @@ def test_create_and_remove_app_shortcuts_copies_start_menu_icons(
     config = InstallConfig(
         target=TargetPlatform.WIN11_X64,
         include_gapps=True,
+        install_fdroid=True,
         add_shortcuts_desktop=True,
         add_shortcuts_taskbar=True,
     )
@@ -83,22 +83,66 @@ def test_create_and_remove_app_shortcuts_copies_start_menu_icons(
         config,
         runner,
         logger,
-        wsa_dir=tmp_path / "WSA",
         app_data_dir=app_data,
         desktop_dir=desk_dir,
         taskbar_dir=tbar_dir,
         start_menu_dir=start_menu_dir,
+        initial_start_menu_snapshot=initial_snapshot,
         wait_seconds=0.0,
     )
 
-    assert len(created) == 2
-    assert (desk_dir / "Google Play Store.lnk").read_bytes() == b"native-lnk-with-android-icon"
-    assert (tbar_dir / "Google Play Store.lnk").read_bytes() == b"native-lnk-with-android-icon"
-    assert (app_data / "shortcuts.json").is_file()
+    assert len(created) == 4
+    assert (desk_dir / "Play Store.lnk").read_bytes() == b"native-play-store-lnk"
+    assert (desk_dir / "F-Droid.lnk").read_bytes() == b"native-fdroid-lnk"
+    assert (tbar_dir / "Play Store.lnk").read_bytes() == b"native-play-store-lnk"
+    assert not (desk_dir / "Google.lnk").exists()
+    assert not (desk_dir / "Windows Subsystem for Android.lnk").exists()
+    assert not (desk_dir / "Notepad.lnk").exists()
 
-    remove_created_shortcuts(logger, app_data_dir=app_data)
+    # Also plant a legacy Google Play Store.lnk to verify cleanup removes it
+    (desk_dir / "Google Play Store.lnk").write_bytes(b"legacy")
+
+    remove_created_shortcuts(
+        logger,
+        app_data_dir=app_data,
+        desktop_dir=desk_dir,
+        taskbar_dir=tbar_dir,
+    )
     logger.close()
 
+    assert not (desk_dir / "Play Store.lnk").exists()
+    assert not (desk_dir / "F-Droid.lnk").exists()
     assert not (desk_dir / "Google Play Store.lnk").exists()
-    assert not (tbar_dir / "Google Play Store.lnk").exists()
+    assert not (tbar_dir / "Play Store.lnk").exists()
     assert not (app_data / "shortcuts.json").exists()
+
+
+def test_create_app_shortcuts_never_creates_synthetic_lnk_when_missing(
+    tmp_path: Path,
+) -> None:
+    """When Start Menu has no .lnk, no synthetic WsaClient.exe shortcut is created."""
+    start_menu_dir = tmp_path / "EmptyStartMenu"
+    start_menu_dir.mkdir()
+    desk_dir = tmp_path / "Desktop"
+    app_data = tmp_path / "AppData"
+    app_data.mkdir()
+
+    logger = DualLogger(log_file=tmp_path / "empty_shortcuts.log")
+    created = create_app_shortcuts(
+        InstallConfig(
+            target=TargetPlatform.WIN11_X64,
+            include_gapps=True,
+            add_shortcuts_desktop=True,
+            add_shortcuts_taskbar=False,
+        ),
+        MagicMock(),
+        logger,
+        app_data_dir=app_data,
+        desktop_dir=desk_dir,
+        start_menu_dir=start_menu_dir,
+        wait_seconds=0.0,
+    )
+    logger.close()
+
+    assert created == []
+    assert not desk_dir.exists()

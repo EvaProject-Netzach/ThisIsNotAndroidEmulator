@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import threading
 import zipfile
@@ -166,6 +167,12 @@ def extract_zip(
                     raise ExtractionError(
                         f"Unsafe zip entry path detected: {member.filename}"
                     )
+
+                if not member.is_dir() and target_path.exists():
+                    try:
+                        os.chmod(target_path, 0o777)
+                    except OSError:
+                        pass
 
                 zf.extract(member, dest_root)
                 if not member.is_dir():

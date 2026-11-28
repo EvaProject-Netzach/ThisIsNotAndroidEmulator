@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
+import locale
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -10,6 +13,59 @@ from typing import Any, Optional
 from .paths import resource_path
 
 DEFAULT_LANGUAGE = "en"
+SUPPORTED_LANGUAGES: dict[str, str] = {
+    "en": "EN · English",
+    "es": "ES · Español",
+    "ru": "RU · Русский",
+    "ja": "JA · 日本語",
+    "ko": "KO · 한국어",
+    "pt": "PT · Português",
+    "fr": "FR · Français",
+    "de": "DE · Deutsch",
+    "it": "IT · Italiano",
+    "pl": "PL · Polski",
+    "zh-CN": "ZH-CN · 简体中文",
+    "zh-TW": "ZH-TW · 繁體中文",
+    "hi": "HI · हिन्दी",
+}
+
+
+def normalize_locale_code(raw_locale: Optional[str]) -> str:
+    """Map a Windows/POSIX locale string to one of ``SUPPORTED_LANGUAGES`` or ``en``."""
+    if not raw_locale:
+        return DEFAULT_LANGUAGE
+    norm = raw_locale.strip().replace("_", "-")
+    lower = norm.lower()
+    if lower in {"zh-cn", "zh-sg", "zh-hans"} or lower.startswith(("zh-cn-", "zh-hans-")):
+        return "zh-CN"
+    if lower in {"zh-tw", "zh-hk", "zh-mo", "zh-hant"} or lower.startswith(("zh-tw-", "zh-hk-", "zh-hant-")):
+        return "zh-TW"
+    for code in SUPPORTED_LANGUAGES:
+        if lower == code.lower():
+            return code
+    base = lower.split("-")[0]
+    if base in SUPPORTED_LANGUAGES:
+        return base
+    return DEFAULT_LANGUAGE
+
+
+def detect_system_language() -> str:
+    """Detect the Windows UI language via ``GetUserDefaultUILanguage`` with fallback."""
+    if sys.platform == "win32":
+        try:
+            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            win_loc = locale.windows_locale.get(lang_id)
+            if win_loc:
+                return normalize_locale_code(win_loc)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        loc, _ = locale.getdefaultlocale()
+        if loc:
+            return normalize_locale_code(loc)
+    except Exception:  # noqa: BLE001
+        pass
+    return DEFAULT_LANGUAGE
 
 
 @dataclass(frozen=True)
@@ -48,16 +104,30 @@ class I18nManager:
         self,
         locales_dir: Optional[Path] = None,
         flags_dir: Optional[Path] = None,
-        default_language: str = DEFAULT_LANGUAGE,
+        default_language: Optional[str] = None,
     ) -> None:
         self.locales_dir = locales_dir or resource_path("locales")
         self.flags_dir = flags_dir or resource_path("assets/flags")
-        self.default_language = default_language
+        self.default_language = DEFAULT_LANGUAGE
 
         self._fallback_data: dict[str, Any] = _load_json_dict(
             self.locales_dir / f"{self.default_language}.json"
         )
+        initial = (
+            normalize_locale_code(default_language)
+            if default_language is not None
+            else detect_system_language()
+        )
         self._active_language: str = self.default_language
+        self._active_data: dict[str, Any] = dict(self._fallback_data)
+        if initial != self.default_language and (self.locales_dir / f"{initial}.json").is_file():
+            self._active_language = initial
+            self._active_data = _load_json_dict(self.locales_dir / f"{initial}.json")
+
+    @property
+    def active_language(self) -> str:
+        """Return the currently active locale code."""
+        return self._active_language
         self._active_data: dict[str, Any] = self._fallback_data
 
     @property

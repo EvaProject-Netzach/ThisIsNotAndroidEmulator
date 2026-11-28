@@ -107,8 +107,10 @@ def test_orchestrator_runs_full_pipeline_in_worker_thread(
     monkeypatch.setattr(orch_mod, "create_app_shortcuts", shortcut_spy)
     launch_spy = MagicMock(return_value=True)
     monkeypatch.setattr(orch_mod, "launch_wsa", launch_spy)
-    adb_spy = MagicMock()
-    monkeypatch.setattr(orch_mod, "ensure_platform_tools", adb_spy)
+    devmode_ui_spy = MagicMock(return_value=True)
+    monkeypatch.setattr(orch_mod, "enable_developer_mode_via_ui", devmode_ui_spy)
+    deploy_spy = MagicMock()
+    monkeypatch.setattr(orch_mod, "deploy_post_install_apps", deploy_spy)
 
     progress_updates: list[InstallProgress] = []
     completed: list[OrchestratorResult] = []
@@ -120,7 +122,7 @@ def test_orchestrator_runs_full_pipeline_in_worker_thread(
         on_progress=progress_updates.append,
         on_complete=completed.append,
     )
-    thread.join(timeout=5.0)
+    thread.join(timeout=10.0)
     logger.close()
 
     assert len(completed) == 1
@@ -131,7 +133,7 @@ def test_orchestrator_runs_full_pipeline_in_worker_thread(
     assoc_spy.assert_called_once()
     shortcut_spy.assert_called_once()
     launch_spy.assert_called_once()
-    adb_spy.assert_not_called()
+    deploy_spy.assert_not_called()
     assert InstallStage.COMPLETED in [p.stage for p in progress_updates]
 
 

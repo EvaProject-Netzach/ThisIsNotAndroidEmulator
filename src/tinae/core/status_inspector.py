@@ -9,10 +9,20 @@ from typing import Optional
 
 from .logger import DualLogger
 from .paths import get_app_data_dir
+from .resume_manager import has_resume_state
 from .runner import CommandRunner
+from .shortcut_manager import (
+    AppShortcutTarget,
+    find_start_menu_shortcut,
+    get_start_menu_programs_dir,
+)
 from .store_manager import APK_PROGID
 from .system_check import check_dism_features
-from .wsa_installer import APP_MODEL_UNLOCK_KEY, is_wsa_installed
+from .wsa_installer import (
+    APP_MODEL_UNLOCK_KEY,
+    is_wsa_adb_port_open,
+    is_wsa_installed,
+)
 
 try:
     import winreg  # type: ignore[import-not-found]
@@ -104,8 +114,11 @@ def inspect_installation_status(
     *,
     runner: Optional[CommandRunner] = None,
     app_data_dir: Optional[Path] = None,
+    include_gapps: bool = True,
+    require_developer_mode: bool = True,
+    start_menu_dir: Optional[Path] = None,
 ) -> InstallationStatusReport:
-    """Inspect DISM, reboot pending, sideloading, WSA AppX, and .apk association."""
+    """Inspect DISM, reboot pending, sideloading, WSA AppX, Play Store, and .apk association."""
     cmd_runner = runner or CommandRunner(logger)
     data_dir = app_data_dir if app_data_dir is not None else get_app_data_dir()
 
@@ -166,21 +179,63 @@ def inspect_installation_status(
         StatusCheckItem(
             name=".apk / .xapk Association",
             ok=apk_assoc_ok,
-            detail="Registered (TINAE.apk)" if apk_assoc_ok else "Missing",
+            detail="Registered (WSA-pacman.exe)" if apk_assoc_ok else "Missing",
         )
     )
     if not apk_assoc_ok:
         missing.append(".apk association missing")
 
-    if wsa_ok and dism_ready and not reboot_pending and sideloading_ok and apk_assoc_ok:
-        state = InstallationState.INSTALLED_OK
-    elif (
-        not wsa_registered
-        and not wsa_manifest_exists
-        and not dism_ready
+    play_store_ok = True
+    if wsa_registered and include_gapps:
+        smenu = (
+            start_menu_dir
+            if start_menu_dir is not None
+            else get_start_menu_programs_dir()
+        )
+        play_lnk = find_start_menu_shortcut(
+            AppShortcutTarget("Play Store", "com.android.vending"), smenu
+        )
+        play_store_ok = play_lnk is not None
+        checks.append(
+            StatusCheckItem(
+                name="Play Store Shortcut",
+                ok=play_store_ok,
+                detail="Found in Start Menu" if play_store_ok else "WSA still initializing",
+            )
+        )
+        if not play_store_ok:
+            missing.append("WSA still initializing (Play Store.lnk pending)")
+
+    dev_mode_ok = True
+    if wsa_registered and require_developer_mode:
+        dev_mode_ok = is_wsa_adb_port_open()
+        checks.append(
+            StatusCheckItem(
+                name="WSA Developer Mode",
+                ok=dev_mode_ok,
+                detail=(
+                    "ON (127.0.0.1:58526)"
+                    if dev_mode_ok
+                    else "OFF (127.0.0.1:58526 closed)"
+                ),
+            )
+        )
+        if not dev_mode_ok:
+            missing.append("Developer mode is OFF (127.0.0.1:58526 closed)")
+
+    resume_pending = has_resume_state(state_path=data_dir / "resume_state.json")
+
+    if (
+        wsa_ok
+        and dism_ready
         and not reboot_pending
-        and not apk_assoc_ok
+        and sideloading_ok
+        and apk_assoc_ok
+        and play_store_ok
+        and dev_mode_ok
     ):
+        state = InstallationState.INSTALLED_OK
+    elif not wsa_registered and not reboot_pending and not resume_pending:
         state = InstallationState.NOT_INSTALLED
     else:
         state = InstallationState.PARTIALLY_INSTALLED

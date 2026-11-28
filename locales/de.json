@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "language_name": "Deutsch",
+    "language_code": "de"
+  },
+  "app": {
+    "title": "TINAE",
+    "language_label": "Sprache",
+    "subtitle": "Dies ist kein Android-Emulator",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "Sprache"
+  },
+  "env": {
+    "section_title": "Erkannte Umgebung",
+    "os_label": "Betriebssystem",
+    "arch_label": "Architektur",
+    "build_label": "Windows-Build",
+    "virtualization_label": "Virtualisierung",
+    "dism_label": "DISM-Funktionen",
+    "target_label": "Ziel-Build",
+    "manual_override_badge": "Manuelle Auswahl",
+    "status_ready": "System bereit für die Installation von Windows Subsystem for Android (WSA).",
+    "low_ram_warning": "Warnung: Weniger als 8 GB RAM erkannt. Die Installation ist möglich, aber Windows Subsystem for Android könnte langsam oder instabil laufen.",
+    "status_missing_features": "Einige Windows-Funktionen sind deaktiviert und werden bei der Installation aktiviert.",
+    "status_unsupported": "Nicht unterstützte Umgebung erkannt. Verwenden Sie bei Bedarf die manuelle Auswahl.",
+    "override_button": "Andere Version wählen",
+    "override_dialog_title": "Ziel-Windows-Build auswählen",
+    "override_reset": "Automatisch erkanntes verwenden",
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
+    "unknown": "Unbekannt"
+  },
+  "options": {
+    "section_title": "WSA-Variante & Apps nach der Installation",
+    "include_gapps": "Google Play Store (GApps) einschließen",
+    "include_gapps_hint": "Lädt die LTS-Version MustardChef/WSABuilds mit Google Play Services statt NoGApps herunter.",
+    "enable_developer_mode": "Entwicklermodus automatisch aktivieren",
+    "enable_developer_mode_hint": "Erforderlich, um .apk-Apps außerhalb des Google Play Store zu installieren.",
+    "post_install_title": "Nach der Installation (wird nach der Registrierung über WSA PacMan geöffnet)",
+    "associate_apk_files": "WSA PacMan installieren (Doppelklick-Installer für .apk & .xapk)",
+    "add_shortcuts_desktop": "Installierte Stores & APKs zum Desktop hinzufügen",
+    "add_shortcuts_taskbar": "Installierte Stores & APKs zur Taskleiste hinzufügen",
+    "install_fdroid": "F-Droid (offizieller Download)",
+    "install_aurora": "Aurora Store (offizieller Download)",
+    "install_custom_apk": "Benutzerdefinierte .apk auswählen",
+    "select_apk_button": ".apk durchsuchen...",
+    "no_apk_selected": "Keine benutzerdefinierte APK ausgewählt",
+    "custom_apk_disclaimer": "Benutzerdefinierte APKs werden auf eigenes Risiko installiert."
+  },
+  "actions": {
+    "install_button": "Installieren",
+    "installing_button": "Installiere...",
+    "already_installed_button": "Bereits installiert",
+    "continue_finish_button": "Fortfahren & abschließen",
+    "uninstall_button": "WSA deinstallieren",
+    "uninstalling_button": "Deinstalliere...",
+    "cancel_button": "Abbrechen",
+    "launch_wsa_button": "WSA starten",
+    "verify_button": "Installation prüfen",
+    "open_logs_button": "Protokollordner öffnen"
+  },
+  "console": {
+    "section_title": "Ausführungskonsole",
+    "clear_button": "Leeren"
+  },
+  "messages": {
+    "confirm_uac_required": "Administratorrechte sind erforderlich, um Windows-Funktionen zu aktivieren und WSA zu registrieren.",
+    "reboot_required": "Windows-Funktionen wurden aktiviert. Bitte starten Sie den PC neu und führen Sie TINAE erneut aus.",
+    "install_success": "WSA-Installation erfolgreich abgeschlossen.",
+    "install_failed": "Installation fehlgeschlagen: {error}",
+    "uninstall_success": "WSA- und TINAE-Komponenten erfolgreich deinstalliert.",
+    "uninstall_failed": "Deinstallation fehlgeschlagen: {error}"
+  },
+  "uninstall_dialog": {
+    "title": "WSA deinstallieren",
+    "message": "Dadurch werden Windows Subsystem for Android, WSA PacMan und lokale TINAE-Dateien beendet und entfernt.",
+    "revert_features_checkbox": "Auch Windows-Virtualisierung (DISM) & Sideloading-Richtlinien zurücksetzen (Neustart erforderlich)",
+    "wsl_warning": "Hinweis: Das Deaktivieren von VirtualMachinePlatform oder HypervisorPlatform kann WSL2 oder Docker Desktop beeinträchtigen.",
+    "confirm_button": "Deinstallieren",
+    "cancel_button": "Abbrechen"
+  },
+  "reboot_dialog": {
+    "title": "Neustart erforderlich",
+    "message": "Windows-Virtualisierungsfunktionen wurden aktiviert. Vor der WSA-Registrierung ist ein Neustart erforderlich.",
+    "auto_resume_checkbox": "Meine Optionen speichern, um beim erneuten Öffnen von TINAE fortzufahren",
+    "restart_now": "Jetzt neu starten",
+    "later": "Später"
+  },
+  "status": {
+    "calculating": "Berechne...",
+    "verifying": "Überprüfe...",
+    "not_installed": "Nicht installiert",
+    "partially_installed": "Teilweise installiert",
+    "installed_ok": "Korrekt installiert"
+  },
+  "dev_mode_dialog": {
+    "title": "Entwicklermodus aktivieren",
+    "body": "Der Entwicklermodus konnte nicht automatisch aktiviert werden.\n\n1) Erweiterte Einstellungen (Advanced settings) öffnen\n2) Entwicklermodus (Developer mode) einschalten\n3) Hierher zurückkehren (TINAE erkennt es automatisch).",
+    "open_settings": "WSA-Einstellungen öffnen",
+    "verify_now": "Jetzt prüfen",
+    "skip": "Überspringen",
+    "skip_warning": "Warnung: Ohne Entwicklermodus können keine .apk-Dateien außerhalb des Google Play Store installiert werden."
+  },
+  "btn": {
+    "fix": "Beheben",
+    "final_step": "Letzter Schritt"
+  },
+  "final_step": {
+    "title": "Noch ein letzter Schritt",
+    "instructions": "1. Öffnen Sie PowerShell (oder Windows-Terminal).\n2. Fügen Sie den Befehl unten ein und drücken Sie Enter (schließt automatisch).\n3. Kehren Sie hierher zurück und klicken Sie auf Installation prüfen.",
+    "copy_btn": "Befehl kopieren",
+    "copied": "Kopiert!"
+  }
+}

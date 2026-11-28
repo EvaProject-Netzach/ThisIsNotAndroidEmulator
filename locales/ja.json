@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "language_name": "日本語",
+    "language_code": "ja"
+  },
+  "app": {
+    "title": "TINAE",
+    "language_label": "言語",
+    "subtitle": "これは Android エミュレータではありません",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "言語"
+  },
+  "env": {
+    "section_title": "検出された環境",
+    "os_label": "OS",
+    "arch_label": "アーキテクチャ",
+    "build_label": "Windows ビルド",
+    "virtualization_label": "仮想化",
+    "dism_label": "DISM 機能",
+    "target_label": "対象ビルド",
+    "manual_override_badge": "手動選択",
+    "status_ready": "Windows Subsystem for Android (WSA) のインストール準備が整いました。",
+    "low_ram_warning": "警告: 8 GB 未満の RAM が検出されました。インストールは可能ですが、Windows Subsystem for Android の動作が遅くなったり不安定になる場合があります。",
+    "status_missing_features": "一部の Windows 機能が無効です。インストール中に有効化されます。",
+    "status_unsupported": "非対応の環境が検出されました。必要に応じて手動で選択してください。",
+    "override_button": "別のバージョンを選択",
+    "override_dialog_title": "対象 Windows ビルドを選択",
+    "override_reset": "自動検出を使用",
+    "enabled": "有効",
+    "disabled": "無効",
+    "unknown": "不明"
+  },
+  "options": {
+    "section_title": "WSA バリアントとインストール後のアプリ",
+    "include_gapps": "Google Play Store (GApps) を含める",
+    "include_gapps_hint": "NoGApps の代わりに Google Play サービス付きの MustardChef/WSABuilds LTS をダウンロードします。",
+    "enable_developer_mode": "開発者モードを自動的に有効にする",
+    "enable_developer_mode_hint": "Google Play Store 以外から .apk アプリをインストールするために必要です。",
+    "post_install_title": "インストール後 (登録後に WSA PacMan で開かれます)",
+    "associate_apk_files": "WSA PacMan をインストール (.apk と .xapk のダブルクリックインストーラー)",
+    "add_shortcuts_desktop": "インストールしたストアと APK をデスクトップに追加",
+    "add_shortcuts_taskbar": "インストールしたストアと APK をタスクバーに追加",
+    "install_fdroid": "F-Droid (公式ダウンロード)",
+    "install_aurora": "Aurora Store (公式ダウンロード)",
+    "install_custom_apk": "カスタム .apk を選択",
+    "select_apk_button": ".apk を参照...",
+    "no_apk_selected": "カスタム APK が選択されていません",
+    "custom_apk_disclaimer": "カスタム APK のインストールは自己責任で行ってください。"
+  },
+  "actions": {
+    "install_button": "インストール",
+    "installing_button": "インストール中...",
+    "already_installed_button": "インストール済み",
+    "continue_finish_button": "続行して完了",
+    "uninstall_button": "WSA をアンインストール",
+    "uninstalling_button": "アンインストール中...",
+    "cancel_button": "キャンセル",
+    "launch_wsa_button": "WSA を起動",
+    "verify_button": "インストールを確認",
+    "open_logs_button": "ログフォルダを開く"
+  },
+  "console": {
+    "section_title": "実行コンソール",
+    "clear_button": "クリア"
+  },
+  "messages": {
+    "confirm_uac_required": "Windows 機能の有効化と WSA の登録には管理者権限が必要です。",
+    "reboot_required": "Windows 機能が有効になりました。PC を再起動してから TINAE を再実行してください。",
+    "install_success": "WSA のインストールが正常に完了しました。",
+    "install_failed": "インストールに失敗しました: {error}",
+    "uninstall_success": "WSA と TINAE のコンポーネントが正常にアンインストールされました。",
+    "uninstall_failed": "アンインストールに失敗しました: {error}"
+  },
+  "uninstall_dialog": {
+    "title": "WSA をアンインストール",
+    "message": "Windows Subsystem for Android、WSA PacMan、および TINAE のローカルファイルを停止・削除します。",
+    "revert_features_checkbox": "Windows 仮想化 (DISM) とサイドロードポリシーも元に戻す (再起動が必要)",
+    "wsl_warning": "注意: VirtualMachinePlatform または HypervisorPlatform を無効にすると WSL2 や Docker Desktop に影響する場合があります。",
+    "confirm_button": "アンインストール",
+    "cancel_button": "キャンセル"
+  },
+  "reboot_dialog": {
+    "title": "再起動が必要です",
+    "message": "Windows 仮想化機能が有効になりました。WSA を登録する前にシステムの再起動が必要です。",
+    "auto_resume_checkbox": "TINAE を再度開いたときに続行できるよう設定を保存する",
+    "restart_now": "今すぐ再起動",
+    "later": "後で"
+  },
+  "status": {
+    "calculating": "計算中...",
+    "verifying": "確認中...",
+    "not_installed": "未インストール",
+    "partially_installed": "一部インストール済み",
+    "installed_ok": "正常にインストール済み"
+  },
+  "dev_mode_dialog": {
+    "title": "開発者モードを有効にする",
+    "body": "開発者モードを自動的にオンにできませんでした。\n\n1) 詳細設定 (Advanced settings) を開く\n2) 開発者モード (Developer mode) をオンにする\n3) ここに戻る (TINAE が自動的に検出します)。",
+    "open_settings": "WSA 設定を開く",
+    "verify_now": "今すぐ確認",
+    "skip": "スキップ",
+    "skip_warning": "警告: 開発者モードがないと、Google Play Store 以外の .apk ファイルはインストールできません。"
+  },
+  "btn": {
+    "fix": "修復",
+    "final_step": "最終ステップ"
+  },
+  "final_step": {
+    "title": "あと1ステップです",
+    "instructions": "1. PowerShell（または Windows ターミナル）を開きます。\n2. 下のコマンドを貼り付けて Enter を押します（完了後に自動で閉じます）。\n3. ここに戻って「インストールを確認」をクリックします。",
+    "copy_btn": "コマンドをコピー",
+    "copied": "コピーしました！"
+  }
+}

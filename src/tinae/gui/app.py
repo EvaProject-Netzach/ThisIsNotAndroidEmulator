@@ -36,8 +36,10 @@ from tinae.core.status_inspector import (
 )
 from tinae.core.system_check import inspect_system
 from tinae.core.uninstaller import UninstallResult, run_uninstall
-from tinae.core.wsa_installer import launch_wsa
+from tinae.core.wsa_installer import is_wsa_adb_port_open, launch_wsa
 from tinae.gui.console_panel import ConsolePanel
+from tinae.gui.dev_mode_dialog import DevModeDialog
+from tinae.gui.final_step_dialog import FinalStepDialog
 from tinae.gui.env_panel import EnvPanel
 from tinae.gui.options_panel import OptionsPanel
 from tinae.gui.reboot_dialog import RebootDialog
@@ -75,8 +77,10 @@ class TinaeApp(ctk.CTk):
         self._logger.attach_queue(self._log_queue)
 
         self.title(f"{self._i18n.t('app.title')} — {self._i18n.t('app.subtitle')}")
-        self.geometry("960x820")
-        self.minsize(840, 720)
+        self.geometry("980x830")
+        self.minsize(900, 780)
+        self._resize_after_id: Optional[str] = None
+        self.bind("<Configure>", self._on_window_configure)
 
         icon_path = resource_path("assets/icons/tinae.ico")
         if icon_path.is_file():
@@ -111,6 +115,7 @@ class TinaeApp(ctk.CTk):
             on_verify=self._verify_installation,
             on_open_logs=self._open_logs_folder,
             on_launch_wsa=self._launch_wsa,
+            on_fix=self._fix_installation,
         )
         self._console_panel.grid(row=3, column=0, sticky="nsew", padx=16, pady=(6, 14))
 
@@ -201,7 +206,43 @@ class TinaeApp(ctk.CTk):
             config,
             on_progress=self._event_queue.put,
             on_complete=self._event_queue.put,
+            on_bring_to_front=lambda: self.after(0, self.bring_to_front),
         )
+
+    def _on_window_configure(self, event: object) -> None:
+        """Debounce window resize events to avoid layout flicker."""
+        if getattr(event, "widget", None) is not self:
+            return
+        if self._resize_after_id is not None:
+            try:
+                self.after_cancel(self._resize_after_id)
+            except Exception:  # noqa: BLE001
+                pass
+        self._resize_after_id = self.after(120, self._apply_debounced_resize)
+
+    def _apply_debounced_resize(self) -> None:
+        self._resize_after_id = None
+        try:
+            width = max(480, self.winfo_width() - 80)
+            if hasattr(self._env_panel, "_ram_warning_label"):
+                self._env_panel._ram_warning_label.configure(wraplength=width)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _fix_installation(self) -> None:
+        """Open the guided Final Step modal with the UserChoice PowerShell command."""
+        dialog = FinalStepDialog(self, self._i18n)
+        self.wait_window(dialog)
+
+    def bring_to_front(self) -> None:
+        """Raise TINAE above other windows (e.g. after WSA Settings minimizes)."""
+        try:
+            self.lift()
+            self.attributes("-topmost", True)
+            self.attributes("-topmost", False)
+            self.focus_force()
+        except Exception:  # noqa: BLE001 - best-effort window focus
+            pass
 
     def _cancel_install(self) -> None:
         """Signal cooperative cancellation to the active orchestrator."""
@@ -271,6 +312,8 @@ class TinaeApp(ctk.CTk):
                 self._console_panel.set_status_report(event)
                 if event.wsa_installed:
                     self._console_panel.set_install_state("already_installed")
+                else:
+                    self._console_panel.set_wsa_ready(False)
             elif isinstance(event, SystemInfo):
                 self._env_panel.set_system_info(event)
             elif isinstance(event, InstallProgress):
@@ -305,7 +348,23 @@ class TinaeApp(ctk.CTk):
                     messagebox.showerror(self._i18n.t("app.title"), str(exc))
         elif result.success:
             self._console_panel.set_install_state("already_installed")
+            if (
+                self._last_install_config is not None
+                and self._last_install_config.enable_developer_mode
+                and not is_wsa_adb_port_open()
+            ):
+                dialog = DevModeDialog(
+                    self, self._i18n, on_verified=self._verify_installation
+                )
+                self.wait_window(dialog)
             self._verify_installation()
+            self.bring_to_front()
+            if (
+                self._last_install_config is not None
+                and self._last_install_config.associate_apk_files
+            ):
+                final_dialog = FinalStepDialog(self, self._i18n)
+                self.wait_window(final_dialog)
             messagebox.showinfo(
                 self._i18n.t("app.title"),
                 self._i18n.t("messages.install_success"),

@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -41,8 +43,20 @@ class UninstallResult:
 
 
 def _stop_active_processes(runner: CommandRunner, logger: DualLogger) -> None:
-    """Terminate running WSA and ADB processes if active."""
-    for image_name in ("WsaClient.exe", "adb.exe"):
+    """Terminate running WSA, ADB, and WSA PacMan processes if active."""
+    for image_name in ("adb.exe", "WSA-pacman.exe"):
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/IM", image_name, "/T"],
+                check=False,
+                capture_output=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:
+            pass
+    time.sleep(0.5)
+
+    for image_name in ("WsaClient.exe", "WSA-pacman.exe"):
         logger.info(f"Stopping process {image_name} if running...", source="uninstaller")
         try:
             runner.run(

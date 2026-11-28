@@ -1,13 +1,12 @@
-"""Top bar widget with TINAE branding and PNG-flag language switcher."""
+"""Top bar widget with TINAE branding and compact language dropdown."""
 
 from __future__ import annotations
 
 from typing import Callable
 
 import customtkinter as ctk
-from PIL import Image
 
-from tinae.core.i18n import I18nManager
+from tinae.core.i18n import I18nManager, SUPPORTED_LANGUAGES
 
 
 class TopBar(ctk.CTkFrame):
@@ -22,8 +21,10 @@ class TopBar(ctk.CTkFrame):
         super().__init__(master, corner_radius=10)
         self._i18n = i18n
         self._on_language_change = on_language_change
-        self._flag_images: list[ctk.CTkImage] = []
-        self._lang_buttons: dict[str, ctk.CTkButton] = {}
+        self._name_to_code: dict[str, str] = {
+            name: code for code, name in SUPPORTED_LANGUAGES.items()
+        }
+        self._code_to_name: dict[str, str] = dict(SUPPORTED_LANGUAGES)
 
         self.grid_columnconfigure(0, weight=1)
 
@@ -55,45 +56,33 @@ class TopBar(ctk.CTkFrame):
         )
         self._lang_label.pack(side="left", padx=(0, 8))
 
-        for lang in self._i18n.available_languages():
-            ctk_img = None
-            if lang.flag_path is not None and lang.flag_path.is_file():
-                pil_img = Image.open(lang.flag_path)
-                ctk_img = ctk.CTkImage(
-                    light_image=pil_img,
-                    dark_image=pil_img,
-                    size=(22, 15),
-                )
-                self._flag_images.append(ctk_img)
-
-            btn = ctk.CTkButton(
-                lang_frame,
-                text=lang.code.upper(),
-                image=ctk_img,
-                compound="left",
-                width=68,
-                height=30,
-                command=lambda code=lang.code: self._select_language(code),
-            )
-            btn.pack(side="left", padx=3)
-            self._lang_buttons[lang.code] = btn
+        names = list(SUPPORTED_LANGUAGES.values())
+        initial_name = self._code_to_name.get(self._i18n.active_language, names[0])
+        self._lang_var = ctk.StringVar(value=initial_name)
+        self._lang_menu = ctk.CTkOptionMenu(
+            lang_frame,
+            variable=self._lang_var,
+            values=names,
+            command=self._on_menu_selected,
+            width=140,
+            height=30,
+        )
+        self._lang_menu.pack(side="left")
 
         self.refresh_texts()
 
-    def _select_language(self, code: str) -> None:
-        """Switch active language and notify parent window."""
-        self._i18n.set_language(code)
-        self._on_language_change(code)
+    def _on_menu_selected(self, selected_name: str) -> None:
+        """Switch active language from dropdown and notify parent window."""
+        code = self._name_to_code.get(selected_name)
+        if code:
+            self._i18n.set_language(code)
+            self._on_language_change(code)
 
     def refresh_texts(self) -> None:
-        """Update all localized labels and highlight the active language."""
+        """Update all localized labels and sync the dropdown selection."""
         self._title_label.configure(text=self._i18n.t("app.title"))
         self._subtitle_label.configure(text=self._i18n.t("app.subtitle"))
-        self._lang_label.configure(text=self._i18n.t("topbar.language_label") + ":")
-
-        active = self._i18n.current_language
-        for code, btn in self._lang_buttons.items():
-            if code == active:
-                btn.configure(fg_color=("#2563EB", "#2563EB"))
-            else:
-                btn.configure(fg_color=("gray75", "gray28"))
+        self._lang_label.configure(text=f"🌐 {self._i18n.t('app.language_label')}:")
+        active_name = self._code_to_name.get(self._i18n.active_language)
+        if active_name:
+            self._lang_var.set(active_name)

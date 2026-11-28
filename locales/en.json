@@ -5,6 +5,7 @@
   },
   "app": {
     "title": "TINAE",
+    "language_label": "Language",
     "subtitle": "This Is Not Android Emulator",
     "version_label": "v{version}"
   },
@@ -20,7 +21,8 @@
     "dism_label": "DISM Features",
     "target_label": "Target Build",
     "manual_override_badge": "Manual Override",
-    "status_ready": "System ready for WSA installation.",
+    "status_ready": "System ready for Windows Subsystem for Android (WSA) installation.",
+    "low_ram_warning": "Warning: Less than 8 GB RAM detected. Installation is allowed, but Windows Subsystem for Android may run slowly or experience instability.",
     "status_missing_features": "Some Windows features are disabled and will be enabled during installation.",
     "status_unsupported": "Unsupported environment detected. Use manual selection if needed.",
     "override_button": "Select another version",
@@ -34,7 +36,9 @@
     "section_title": "WSA Variant & Post-Install Apps",
     "include_gapps": "Include Google Play Store (GApps)",
     "include_gapps_hint": "Downloads the MustardChef/WSABuilds LTS release with Google Play Services instead of NoGApps.",
-    "post_install_title": "Post-Installation (installed via ADB after WSA registration)",
+    "enable_developer_mode": "Automatically enable Developer Mode",
+    "enable_developer_mode_hint": "Required to install .apk applications from outside the Google Play Store.",
+    "post_install_title": "Post-Installation (opened via WSA PacMan after registration)",
     "associate_apk_files": "Install WSA PacMan (Double-click .apk & .xapk installer)",
     "add_shortcuts_desktop": "Add installed stores & APKs to Desktop",
     "add_shortcuts_taskbar": "Add installed stores & APKs to Taskbar",
@@ -90,5 +94,23 @@
     "not_installed": "Not Installed",
     "partially_installed": "Partially Installed",
     "installed_ok": "Installed Correctly"
+  },
+  "dev_mode_dialog": {
+    "title": "Enable Developer Mode",
+    "body": "Could not toggle Developer Mode automatically.\n\n1) Open Advanced settings\n2) Turn ON Developer mode\n3) Return here (TINAE will detect it automatically).",
+    "open_settings": "Open WSA Settings",
+    "verify_now": "Verify Now",
+    "skip": "Skip",
+    "skip_warning": "Warning: Without Developer Mode you will not be able to install .apk files outside Google Play Store."
+  },
+  "btn": {
+    "fix": "Fix",
+    "final_step": "Final Step"
+  },
+  "final_step": {
+    "title": "One Last Step",
+    "instructions": "1. Open PowerShell (or Windows Terminal).\n2. Paste the command below and press Enter (it will close automatically).\n3. Return here and click Verify Installation.",
+    "copy_btn": "Copy command",
+    "copied": "Copied!"
   }
 }

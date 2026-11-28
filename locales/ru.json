@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "language_name": "Русский",
+    "language_code": "ru"
+  },
+  "app": {
+    "title": "TINAE",
+    "language_label": "Язык",
+    "subtitle": "Это не эмулятор Android",
+    "version_label": "v{version}"
+  },
+  "topbar": {
+    "language_label": "Язык"
+  },
+  "env": {
+    "section_title": "Обнаруженная среда",
+    "os_label": "Операционная система",
+    "arch_label": "Архитектура",
+    "build_label": "Сборка Windows",
+    "virtualization_label": "Виртуализация",
+    "dism_label": "Компоненты DISM",
+    "target_label": "Целевая сборка",
+    "manual_override_badge": "Ручной выбор",
+    "status_ready": "Система готова к установке Windows Subsystem for Android (WSA).",
+    "low_ram_warning": "Предупреждение: обнаружено менее 8 ГБ RAM. Установка разрешена, но Windows Subsystem for Android может работать медленно или нестабильно.",
+    "status_missing_features": "Некоторые компоненты Windows отключены и будут включены во время установки.",
+    "status_unsupported": "Обнаружена неподдерживаемая среда. При необходимости выберите вручную.",
+    "override_button": "Выбрать другую версию",
+    "override_dialog_title": "Выбор целевой сборки Windows",
+    "override_reset": "Определить автоматически",
+    "enabled": "Включено",
+    "disabled": "Отключено",
+    "unknown": "Неизвестно"
+  },
+  "options": {
+    "section_title": "Вариант WSA и приложения после установки",
+    "include_gapps": "Включить Google Play Store (GApps)",
+    "include_gapps_hint": "Загружает LTS-выпуск MustardChef/WSABuilds с Google Play Services вместо NoGApps.",
+    "enable_developer_mode": "Автоматически включить режим разработчика",
+    "enable_developer_mode_hint": "Необходимо для установки приложений .apk вне Google Play Store.",
+    "post_install_title": "После установки (открывается через WSA PacMan после регистрации)",
+    "associate_apk_files": "Установить WSA PacMan (установщик .apk и .xapk по двойному клику)",
+    "add_shortcuts_desktop": "Добавить установленные магазины и APK на рабочий стол",
+    "add_shortcuts_taskbar": "Добавить установленные магазины и APK на панель задач",
+    "install_fdroid": "F-Droid (официальная загрузка)",
+    "install_aurora": "Aurora Store (официальная загрузка)",
+    "install_custom_apk": "Выбрать свой .apk",
+    "select_apk_button": "Обзор .apk...",
+    "no_apk_selected": "Пользовательский APK не выбран",
+    "custom_apk_disclaimer": "Пользовательские APK устанавливаются на ваш страх и риск."
+  },
+  "actions": {
+    "install_button": "Установить",
+    "installing_button": "Установка...",
+    "already_installed_button": "Уже установлено",
+    "continue_finish_button": "Продолжить и завершить",
+    "uninstall_button": "Удалить WSA",
+    "uninstalling_button": "Удаление...",
+    "cancel_button": "Отмена",
+    "launch_wsa_button": "Запустить WSA",
+    "verify_button": "Проверить установку",
+    "open_logs_button": "Открыть папку логов"
+  },
+  "console": {
+    "section_title": "Консоль выполнения",
+    "clear_button": "Очистить"
+  },
+  "messages": {
+    "confirm_uac_required": "Для включения компонентов Windows и регистрации WSA требуются права администратора.",
+    "reboot_required": "Компоненты Windows включены. Перезагрузите ПК и снова запустите TINAE для завершения.",
+    "install_success": "Установка WSA успешно завершена.",
+    "install_failed": "Ошибка установки: {error}",
+    "uninstall_success": "Компоненты WSA и TINAE успешно удалены.",
+    "uninstall_failed": "Ошибка удаления: {error}"
+  },
+  "uninstall_dialog": {
+    "title": "Удалить WSA",
+    "message": "Будет остановлен и удалён Windows Subsystem for Android, WSA PacMan и локальные файлы TINAE.",
+    "revert_features_checkbox": "Также отключить виртуализацию Windows (DISM) и политики sideloading (требуется перезагрузка)",
+    "wsl_warning": "Примечание: отключение VirtualMachinePlatform или HypervisorPlatform может повлиять на WSL2 или Docker Desktop.",
+    "confirm_button": "Удалить",
+    "cancel_button": "Отмена"
+  },
+  "reboot_dialog": {
+    "title": "Требуется перезагрузка",
+    "message": "Компоненты виртуализации Windows включены. Перед регистрацией WSA необходима перезагрузка.",
+    "auto_resume_checkbox": "Сохранить мои настройки для продолжения при повторном открытии TINAE",
+    "restart_now": "Перезагрузить сейчас",
+    "later": "Позже"
+  },
+  "status": {
+    "calculating": "Вычисление...",
+    "verifying": "Проверка...",
+    "not_installed": "Не установлено",
+    "partially_installed": "Установлено частично",
+    "installed_ok": "Установлено правильно"
+  },
+  "dev_mode_dialog": {
+    "title": "Включить режим разработчика",
+    "body": "Не удалось включить режим разработчика автоматически.\n\n1) Откройте Дополнительные параметры (Advanced settings)\n2) Включите Режим разработчика (Developer mode)\n3) Вернитесь сюда (TINAE определит это автоматически).",
+    "open_settings": "Открыть настройки WSA",
+    "verify_now": "Проверить сейчас",
+    "skip": "Пропустить",
+    "skip_warning": "Предупреждение: без режима разработчика вы не сможете устанавливать файлы .apk вне Google Play Store."
+  },
+  "btn": {
+    "fix": "Исправить",
+    "final_step": "Последний шаг"
+  },
+  "final_step": {
+    "title": "Остался последний шаг",
+    "instructions": "1. Откройте PowerShell (или Терминал Windows).\n2. Вставьте команду ниже и нажмите Enter (окно закроется само).\n3. Вернитесь сюда и нажмите Проверить установку.",
+    "copy_btn": "Копировать команду",
+    "copied": "Скопировано!"
+  }
+}

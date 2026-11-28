@@ -82,6 +82,7 @@ def select_matching_lts_asset(
             continue
 
         assets = release.get("assets") or []
+        matching_assets: list[ReleaseAsset] = []
         for asset in assets:
             asset_name = str(asset.get("name") or "")
             download_url = str(asset.get("browser_download_url") or "")
@@ -94,13 +95,22 @@ def select_matching_lts_asset(
             if not _matches_variant(asset_name, include_gapps):
                 continue
 
-            return ReleaseAsset(
-                tag_name=tag_name,
-                asset_name=asset_name,
-                download_url=download_url,
-                size_bytes=int(asset.get("size") or 0),
-                is_gapps=include_gapps,
+            matching_assets.append(
+                ReleaseAsset(
+                    tag_name=tag_name,
+                    asset_name=asset_name,
+                    download_url=download_url,
+                    size_bytes=int(asset.get("size") or 0),
+                    is_gapps=include_gapps,
+                )
             )
+
+        if matching_assets:
+            for candidate in matching_assets:
+                lower_name = candidate.asset_name.lower()
+                if "magisk" not in lower_name and "kernelsu" not in lower_name:
+                    return candidate
+            return matching_assets[0]
 
     return None
 

@@ -1,61 +1,26 @@
-# TINAE: This Is Not Android Emulator
+# TINAE — This Is Not Android Emulator
 
-An open-source, portable Windows desktop installer for the community-maintained LTS builds of [MustardChef/WSABuilds](https://github.com/MustardChef/WSABuilds). TINAE restores the ability to run Android APKs natively on Windows 10 and Windows 11 through a transparent, one-click installation workflow—without external Android emulators.
+Portable one-click installer for **Windows Subsystem for Android (WSA)** on Windows 10 & Windows 11.
 
-## Features
+## Key Features
 
-- **Environment Auto-Detection & Manual Override**: Reads the Windows Registry (`CurrentBuildNumber`) to accurately distinguish Windows 10 vs. Windows 11 (including LTSC and modified builds), detects native architecture (`x64` / `ARM64`), checks virtualization status and required DISM features, and allows manual target override (`Win11 x64`, `Win11 ARM64`, `Win10 x64`, `Win10 ARM64`).
-- **WSABuilds LTS Selection**: Fetches the latest LTS release from `MustardChef/WSABuilds` with or without Google Play Store (`GApps` / `NoGApps`).
-- **Optional Post-Install App Stores & Custom APKs**: Queue official **F-Droid**, **Aurora Store**, or user-selected local `.apk` files via ADB after WSA registration.
-- **On-Demand Tooling (Zero Repo Binaries)**: No `.exe` binaries are committed to Git. `build.py` fetches `7zr.exe` from the official 7-Zip website at build time, and Android Platform Tools (`adb.exe`) are downloaded on demand only if post-install APK installation is selected.
-- **Full Command Transparency**: Every system command and its live `stdout`/`stderr` output is streamed simultaneously to the integrated GUI console and a persistent log file.
-- **Modular Localization (i18n)**: Dynamic JSON locale loading from `locales/` with automatic English (`en.json`) fallback and PNG flag icons.
+- **Automatic Hardware & DISM Detection:** Inspects CPU architecture, RAM, virtualization support, and enables required Windows DISM features (`VirtualMachinePlatform` / `HypervisorPlatform`) with automatic post-reboot resume.
+- **MustardChef/WSABuilds LTS Integration:** Automatically fetches and deploys the latest non-root LTS release (with **Google Play Store / GApps** or **NoGApps**).
+- **Automatic Developer Mode Activation:** Configures WSA Developer Mode automatically (with a guided fallback dialog if needed) so sideloading works out of the box.
+- **Double-Click `.apk` / `.xapk` Association:** Integrates **WSA PacMan** and registers `--open-apk` so double-clicking any `.apk` or `.xapk` wakes WSA automatically and opens the installer.
+- **F-Droid, Aurora Store & Custom APKs:** Optional one-click installation of official F-Droid, Aurora Store, or custom `.apk` packages, plus native Desktop and Taskbar shortcuts.
+- **13 Languages:** Auto-detects Windows UI language and supports **English, Español, Русский, 日本語, 한국어, Português, Français, Deutsch, Italiano, Polski, 简体中文, 繁體中文, and हिन्दी**.
 
-## Project Structure
+## Quick Start
 
-```text
-TINAE/
-├── README.md
-├── ARCHITECTURE.md
-├── LICENSE
-├── requirements.txt
-├── build.py
-├── locales/
-│   ├── en.json
-│   └── es.json
-├── assets/
-│   ├── icons/
-│   └── flags/
-├── src/
-│   └── tinae/
-│       ├── main.py
-│       ├── core/           # Decoupled business logic (no GUI imports)
-│       └── gui/            # CustomTkinter presentation layer
-└── tests/                  # Core unit tests (GUI-independent)
-```
+1. Download **`TINAE.exe`** from the [Releases](../../releases) page.
+2. Run **`TINAE.exe`** (Administrator privileges are requested automatically to configure Windows features and register WSA).
+3. Review your detected environment, select your options, and click **Install**.
+4. Follow the final one-click `.apk` association step if prompted.
 
-## Development Setup
+## Credits & Disclaimer
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
+- **WSA Builds:** [MustardChef/WSABuilds](https://github.com/MustardChef/WSABuilds)
+- **APK Installer:** [alesimula/wsa_pacman](https://github.com/alesimula/wsa_pacman)
 
-### Running Core Tests
-
-```powershell
-pytest
-```
-
-### Building the Portable Executable
-
-```powershell
-python build.py
-```
-
-`build.py` downloads `7zr.exe` from 7-Zip's official release distribution and bundles `locales/`, `assets/`, and the application into a single UAC-elevated portable `.exe` via PyInstaller.
-
-## License
-
-MIT License. See [LICENSE](LICENSE) for details.
+TINAE is an independent open-source installer and is not affiliated with, endorsed by, or associated with Microsoft Corporation or Google LLC.

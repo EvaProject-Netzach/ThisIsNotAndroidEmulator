@@ -113,7 +113,11 @@ class CommandRunner:
             merged_env = dict(os.environ)
             merged_env.update(env)
 
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        creationflags = SUBPROCESS_FLAGS = (
+            getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            if os.name == "nt"
+            else 0
+        )
 
         try:
             process = subprocess.Popen(
