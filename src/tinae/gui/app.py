@@ -248,6 +248,7 @@ class TinaeApp(ctk.CTk):
         self._resize_after_id = self.after(120, self._apply_debounced_resize)
 
     def _apply_debounced_resize(self) -> None:
+        """Reflow warning label wrap length after window resize stops."""
         self._resize_after_id = None
         try:
             width = max(480, self.winfo_width() - 80)

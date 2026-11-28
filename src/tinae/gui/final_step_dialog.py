@@ -94,6 +94,7 @@ class FinalStepDialog(ctk.CTkToplevel):
         self._fallback_frame.grid_remove()
 
     def _auto_apply(self) -> None:
+        """Clear UserChoice natively, refresh status, and auto-close on success."""
         ok = apply_apk_association_native(self._logger)
         if self._on_verified is not None:
             self._on_verified()
@@ -115,6 +116,7 @@ class FinalStepDialog(ctk.CTkToplevel):
             self._fallback_frame.grid()
 
     def _copy_command(self) -> None:
+        """Copy the fallback PowerShell UserChoice cleanup command to the clipboard."""
         self.clipboard_clear()
         self.clipboard_append(FIX_USERCHOICE_CMD)
         self.update()

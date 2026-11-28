@@ -303,6 +303,7 @@ class ConsolePanel(ctk.CTkFrame):
         self.refresh_texts()
 
     def _open_virt_tutorial(self) -> None:
+        """Open a browser search for BIOS virtualization instructions matching the board."""
         parts = ["how to enable virtualization in BIOS"]
         if self._board_mfg:
             parts.append(self._board_mfg)
@@ -345,6 +346,7 @@ class ConsolePanel(ctk.CTkFrame):
         self._render_status_banner()
 
     def _render_status_banner(self) -> None:
+        """Update bottom banner colors, localized status title, and fix button visibility."""
         state = self._transient_state or (
             self._last_report.state
             if self._last_report is not None

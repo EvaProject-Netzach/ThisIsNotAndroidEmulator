@@ -12,6 +12,7 @@ from pathlib import Path
 
 
 def _report_startup_crash(exc: BaseException) -> None:
+    """Persist traceback to startup_crash.log and display a Win32 error box."""
     tb = traceback.format_exc()
     local_app_data = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
     log_dir = Path(local_app_data) / "TINAE" / "logs"

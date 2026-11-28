@@ -4,9 +4,11 @@ venv/
 .venv/
 dist/
 build/
+*.build/
+*.dist/
+*.onefile-build/
 *.spec
 *.egg-info/
-!tinae.spec
 *.exe
 *.7z
 *.zip
