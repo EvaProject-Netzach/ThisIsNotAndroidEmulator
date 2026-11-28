@@ -29,7 +29,7 @@ class EnvPanel(ctk.CTkFrame):
             font=ctk.CTkFont(size=15, weight="bold"),
         )
         self._section_label.grid(
-            row=0, column=0, columnspan=4, sticky="w", padx=16, pady=(12, 8)
+            row=0, column=0, columnspan=4, sticky="w", padx=16, pady=(8, 4)
         )
 
         self._os_title = ctk.CTkLabel(self, text="", anchor="w")
@@ -53,24 +53,24 @@ class EnvPanel(ctk.CTkFrame):
             text_color=("#1D4ED8", "#60A5FA"),
         )
 
-        self._os_title.grid(row=1, column=0, sticky="w", padx=(16, 8), pady=3)
-        self._os_value.grid(row=1, column=1, sticky="w", padx=(0, 16), pady=3)
-        self._arch_title.grid(row=1, column=2, sticky="w", padx=(8, 8), pady=3)
-        self._arch_value.grid(row=1, column=3, sticky="w", padx=(0, 16), pady=3)
+        self._os_title.grid(row=1, column=0, sticky="w", padx=(16, 8), pady=1)
+        self._os_value.grid(row=1, column=1, sticky="w", padx=(0, 16), pady=1)
+        self._arch_title.grid(row=1, column=2, sticky="w", padx=(8, 8), pady=1)
+        self._arch_value.grid(row=1, column=3, sticky="w", padx=(0, 16), pady=1)
 
-        self._build_title.grid(row=2, column=0, sticky="w", padx=(16, 8), pady=3)
-        self._build_value.grid(row=2, column=1, sticky="w", padx=(0, 16), pady=3)
-        self._virt_title.grid(row=2, column=2, sticky="w", padx=(8, 8), pady=3)
-        self._virt_value.grid(row=2, column=3, sticky="w", padx=(0, 16), pady=3)
+        self._build_title.grid(row=2, column=0, sticky="w", padx=(16, 8), pady=1)
+        self._build_value.grid(row=2, column=1, sticky="w", padx=(0, 16), pady=1)
+        self._virt_title.grid(row=2, column=2, sticky="w", padx=(8, 8), pady=1)
+        self._virt_value.grid(row=2, column=3, sticky="w", padx=(0, 16), pady=1)
 
-        self._dism_title.grid(row=3, column=0, sticky="w", padx=(16, 8), pady=3)
-        self._dism_value.grid(row=3, column=1, sticky="w", padx=(0, 16), pady=3)
-        self._target_title.grid(row=3, column=2, sticky="w", padx=(8, 8), pady=3)
-        self._target_value.grid(row=3, column=3, sticky="w", padx=(0, 16), pady=3)
+        self._dism_title.grid(row=3, column=0, sticky="w", padx=(16, 8), pady=1)
+        self._dism_value.grid(row=3, column=1, sticky="w", padx=(0, 16), pady=1)
+        self._target_title.grid(row=3, column=2, sticky="w", padx=(8, 8), pady=1)
+        self._target_value.grid(row=3, column=3, sticky="w", padx=(0, 16), pady=1)
 
         bottom_bar = ctk.CTkFrame(self, fg_color="transparent")
         bottom_bar.grid(
-            row=4, column=0, columnspan=4, sticky="ew", padx=16, pady=(4, 6)
+            row=4, column=0, columnspan=4, sticky="ew", padx=16, pady=(2, 4)
         )
         bottom_bar.grid_columnconfigure(0, weight=1)
 

@@ -35,9 +35,9 @@
   "options": {
     "section_title": "WSA バリアントとインストール後のアプリ",
     "include_gapps": "Google Play Store (GApps) を含める",
-    "include_gapps_hint": "NoGApps の代わりに Google Play サービス付きの MustardChef/WSABuilds LTS をダウンロードします。",
+    "include_gapps_hint": "NoGApps の代わりに Google Play ストア付き WSABuilds LTS を使用。",
     "enable_developer_mode": "開発者モードを自動的に有効にする",
-    "enable_developer_mode_hint": "Google Play Store 以外から .apk アプリをインストールするために必要です。",
+    "enable_developer_mode_hint": "Google Play 以外から .apk をインストールするのに必要です。",
     "post_install_title": "インストール後 (登録後に WSA PacMan で開かれます)",
     "associate_apk_files": "WSA PacMan をインストール (.apk と .xapk のダブルクリックインストーラー)",
     "add_shortcuts_desktop": "インストールしたストアと APK をデスクトップに追加",
@@ -115,5 +115,9 @@
   },
   "os": {
     "unsupported_banner": "TINAE には Windows 11（ビルド 22000 以降）が必要です。Windows 10 はサポートされていません。"
+  },
+  "virt": {
+    "blocked_banner": "BIOS/UEFI でハードウェア仮想化が無効です。VT-x / AMD SVM を有効にして再起動してください。",
+    "tutorial_btn": "仮想化を有効にする方法"
   }
 }

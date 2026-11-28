@@ -35,9 +35,9 @@
   "options": {
     "section_title": "WSA वेरिएंट और इंस्टॉलेशन के बाद के ऐप्स",
     "include_gapps": "Google Play Store (GApps) शामिल करें",
-    "include_gapps_hint": "NoGApps के बजाय Google Play Services के साथ MustardChef/WSABuilds LTS रिलीज़ डाउनलोड करता है।",
+    "include_gapps_hint": "NoGApps के बजाय Google Play Store सहित WSABuilds LTS उपयोग करता है।",
     "enable_developer_mode": "डेवलपर मोड स्वतः सक्षम करें",
-    "enable_developer_mode_hint": "Google Play Store के बाहर से .apk ऐप्स इंस्टॉल करने के लिए आवश्यक है।",
+    "enable_developer_mode_hint": "Play Store के बाहर से .apk इंस्टॉल करने के लिए आवश्यक।",
     "post_install_title": "इंस्टॉलेशन के बाद (पंजीकरण के बाद WSA PacMan के माध्यम से खोला जाएगा)",
     "associate_apk_files": "WSA PacMan इंस्टॉल करें (डबल-क्लिक .apk और .xapk इंस्टॉलर)",
     "add_shortcuts_desktop": "इंस्टॉल किए गए स्टोर और APK को डेस्कटॉप पर जोड़ें",
@@ -115,5 +115,9 @@
   },
   "os": {
     "unsupported_banner": "TINAE के लिए Windows 11 (बिल्ड 22000 या नया) आवश्यक है। Windows 10 समर्थित नहीं है।"
+  },
+  "virt": {
+    "blocked_banner": "BIOS/UEFI में हार्डवेयर वर्चुअलाइजेशन अक्षम है। इंस्टॉल से पहले VT-x / AMD SVM चालू कर रीस्टार्ट करें।",
+    "tutorial_btn": "वर्चुअलाइजेशन कैसे चालू करें"
   }
 }

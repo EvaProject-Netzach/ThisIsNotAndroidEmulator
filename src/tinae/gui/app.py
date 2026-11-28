@@ -36,6 +36,7 @@ from tinae.core.status_inspector import (
 )
 from tinae.core.system_check import inspect_system
 from tinae.core.uninstaller import UninstallResult, run_uninstall
+from tinae.core.window_cleanup import close_auxiliary_settings_windows
 from tinae.core.wsa_installer import is_wsa_adb_port_open, launch_wsa
 from tinae.gui.console_panel import ConsolePanel
 from tinae.gui.dev_mode_dialog import DevModeDialog
@@ -71,14 +72,15 @@ class TinaeApp(ctk.CTk):
         self._runner = CommandRunner(self._logger)
         self._orchestrator = InstallOrchestrator(self._logger, runner=self._runner)
         self._last_install_config: Optional[InstallConfig] = None
+        self._pending_auto_close: bool = False
 
         self._log_queue: queue.Queue[LogRecord] = queue.Queue()
         self._event_queue: queue.Queue[object] = queue.Queue()
         self._logger.attach_queue(self._log_queue)
 
         self.title(f"{self._i18n.t('app.title')} — {self._i18n.t('app.subtitle')}")
-        self.geometry("980x830")
-        self.minsize(900, 780)
+        self.geometry("940x710")
+        self.minsize(880, 660)
         self._resize_after_id: Optional[str] = None
         self.bind("<Configure>", self._on_window_configure)
 
@@ -97,13 +99,13 @@ class TinaeApp(ctk.CTk):
             self._i18n,
             on_language_change=self._on_language_changed,
         )
-        self._top_bar.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 8))
+        self._top_bar.grid(row=0, column=0, sticky="ew", padx=16, pady=(8, 4))
 
         self._env_panel = EnvPanel(self, self._i18n)
-        self._env_panel.grid(row=1, column=0, sticky="ew", padx=16, pady=6)
+        self._env_panel.grid(row=1, column=0, sticky="ew", padx=16, pady=3)
 
         self._options_panel = OptionsPanel(self, self._i18n)
-        self._options_panel.grid(row=2, column=0, sticky="ew", padx=16, pady=6)
+        self._options_panel.grid(row=2, column=0, sticky="ew", padx=16, pady=3)
 
         self._console_panel = ConsolePanel(
             self,
@@ -117,7 +119,7 @@ class TinaeApp(ctk.CTk):
             on_launch_wsa=self._launch_wsa,
             on_fix=self._fix_installation,
         )
-        self._console_panel.grid(row=3, column=0, sticky="nsew", padx=16, pady=(6, 14))
+        self._console_panel.grid(row=3, column=0, sticky="nsew", padx=16, pady=(3, 8))
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(POLL_INTERVAL_MS, self._poll_queues)
@@ -162,6 +164,11 @@ class TinaeApp(ctk.CTk):
         self._env_panel.set_system_info(startup.system_info)
         self._env_panel.set_os_supported(startup.system_info.os_supported)
         self._console_panel.set_os_supported(startup.system_info.os_supported)
+        self._console_panel.set_virtualization_status(
+            startup.system_info.virtualization_enabled,
+            startup.system_info.board_manufacturer,
+            startup.system_info.board_product,
+        )
         self._console_panel.set_status_report(startup.status_report)
         dism_ready = startup.status_report.dism_ready
 
@@ -197,7 +204,10 @@ class TinaeApp(ctk.CTk):
             return
         if (
             self._env_panel._system_info is not None
-            and not self._env_panel._system_info.os_supported
+            and (
+                not self._env_panel._system_info.os_supported
+                or self._env_panel._system_info.virtualization_enabled is False
+            )
         ):
             return
 
@@ -321,6 +331,13 @@ class TinaeApp(ctk.CTk):
                     self._console_panel.set_install_state("already_installed")
                 else:
                     self._console_panel.set_wsa_ready(False)
+                if (
+                    self._pending_auto_close
+                    and event.state == InstallationState.INSTALLED_OK
+                ):
+                    self._pending_auto_close = False
+                    close_auxiliary_settings_windows(self._logger)
+                    self.bring_to_front()
             elif isinstance(event, SystemInfo):
                 self._env_panel.set_system_info(event)
             elif isinstance(event, InstallProgress):
@@ -364,7 +381,9 @@ class TinaeApp(ctk.CTk):
                     self, self._i18n, on_verified=self._verify_installation
                 )
                 self.wait_window(dialog)
+            self._pending_auto_close = True
             self._verify_installation()
+            close_auxiliary_settings_windows(self._logger)
             self.bring_to_front()
             if (
                 self._last_install_config is not None

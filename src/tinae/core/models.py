@@ -102,6 +102,8 @@ class SystemInfo:
     total_ram_gb: Optional[float] = None
     free_disk_gb: Optional[float] = None
     os_supported: bool = True
+    board_manufacturer: Optional[str] = None
+    board_product: Optional[str] = None
 
 
 @dataclass(frozen=True)

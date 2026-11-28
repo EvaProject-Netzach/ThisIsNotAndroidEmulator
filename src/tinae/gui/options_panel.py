@@ -36,7 +36,7 @@ class OptionsPanel(ctk.CTkFrame):
             text="",
             font=ctk.CTkFont(size=15, weight="bold"),
         )
-        self._section_label.grid(row=0, column=0, sticky="w", padx=16, pady=(12, 6))
+        self._section_label.grid(row=0, column=0, sticky="w", padx=16, pady=(8, 3))
 
         self._gapps_checkbox = ctk.CTkCheckBox(
             self,
@@ -44,15 +44,15 @@ class OptionsPanel(ctk.CTkFrame):
             variable=self._gapps_var,
             font=ctk.CTkFont(weight="bold"),
         )
-        self._gapps_checkbox.grid(row=1, column=0, sticky="w", padx=16, pady=(4, 2))
+        self._gapps_checkbox.grid(row=1, column=0, sticky="w", padx=16, pady=(2, 1))
 
         self._gapps_hint = ctk.CTkLabel(
             self,
             text="",
-            font=ctk.CTkFont(size=12),
+            font=ctk.CTkFont(size=11),
             text_color=("gray40", "gray70"),
         )
-        self._gapps_hint.grid(row=2, column=0, sticky="w", padx=42, pady=(0, 4))
+        self._gapps_hint.grid(row=2, column=0, sticky="w", padx=42, pady=(0, 2))
 
         self._dev_mode_checkbox = ctk.CTkCheckBox(
             self,
@@ -60,54 +60,54 @@ class OptionsPanel(ctk.CTkFrame):
             variable=self._dev_mode_var,
             font=ctk.CTkFont(weight="bold"),
         )
-        self._dev_mode_checkbox.grid(row=3, column=0, sticky="w", padx=16, pady=(2, 2))
+        self._dev_mode_checkbox.grid(row=3, column=0, sticky="w", padx=16, pady=(1, 1))
 
         self._dev_mode_hint = ctk.CTkLabel(
             self,
             text="",
-            font=ctk.CTkFont(size=12),
+            font=ctk.CTkFont(size=11),
             text_color=("gray40", "gray70"),
         )
-        self._dev_mode_hint.grid(row=4, column=0, sticky="w", padx=42, pady=(0, 6))
+        self._dev_mode_hint.grid(row=4, column=0, sticky="w", padx=42, pady=(0, 3))
 
         self._post_title = ctk.CTkLabel(
             self,
             text="",
             font=ctk.CTkFont(size=13, weight="bold"),
         )
-        self._post_title.grid(row=5, column=0, sticky="w", padx=16, pady=(2, 4))
+        self._post_title.grid(row=5, column=0, sticky="w", padx=16, pady=(1, 2))
 
         post_grid = ctk.CTkFrame(self, fg_color="transparent")
-        post_grid.grid(row=6, column=0, sticky="ew", padx=16, pady=(2, 4))
+        post_grid.grid(row=6, column=0, sticky="ew", padx=16, pady=(1, 2))
         post_grid.grid_columnconfigure((0, 1), weight=1)
 
         self._assoc_apk_checkbox = ctk.CTkCheckBox(
             post_grid, text="", variable=self._assoc_apk_var
         )
-        self._assoc_apk_checkbox.grid(row=0, column=0, sticky="w", padx=(0, 16), pady=2)
+        self._assoc_apk_checkbox.grid(row=0, column=0, sticky="w", padx=(0, 16), pady=1)
 
         self._desktop_checkbox = ctk.CTkCheckBox(
             post_grid, text="", variable=self._shortcuts_desktop_var
         )
-        self._desktop_checkbox.grid(row=0, column=1, sticky="w", pady=2)
+        self._desktop_checkbox.grid(row=0, column=1, sticky="w", pady=1)
 
         self._fdroid_checkbox = ctk.CTkCheckBox(
             post_grid, text="", variable=self._fdroid_var
         )
-        self._fdroid_checkbox.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=2)
+        self._fdroid_checkbox.grid(row=1, column=0, sticky="w", padx=(0, 16), pady=1)
 
         self._taskbar_checkbox = ctk.CTkCheckBox(
             post_grid, text="", variable=self._shortcuts_taskbar_var
         )
-        self._taskbar_checkbox.grid(row=1, column=1, sticky="w", pady=2)
+        self._taskbar_checkbox.grid(row=1, column=1, sticky="w", pady=1)
 
         self._aurora_checkbox = ctk.CTkCheckBox(
             post_grid, text="", variable=self._aurora_var
         )
-        self._aurora_checkbox.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=2)
+        self._aurora_checkbox.grid(row=2, column=0, sticky="w", padx=(0, 16), pady=1)
 
         apk_row = ctk.CTkFrame(self, fg_color="transparent")
-        apk_row.grid(row=7, column=0, sticky="ew", padx=16, pady=(4, 2))
+        apk_row.grid(row=7, column=0, sticky="ew", padx=16, pady=(2, 1))
         apk_row.grid_columnconfigure(2, weight=1)
 
         self._custom_checkbox = ctk.CTkCheckBox(
@@ -142,7 +142,7 @@ class OptionsPanel(ctk.CTkFrame):
             font=ctk.CTkFont(size=11),
             text_color=("gray45", "gray65"),
         )
-        self._disclaimer_label.grid(row=8, column=0, sticky="w", padx=42, pady=(0, 8))
+        self._disclaimer_label.grid(row=8, column=0, sticky="w", padx=42, pady=(0, 5))
 
         self.refresh_texts()
 

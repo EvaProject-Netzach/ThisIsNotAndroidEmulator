@@ -35,9 +35,9 @@
   "options": {
     "section_title": "Wariant WSA i aplikacje po instalacji",
     "include_gapps": "Dołącz Google Play Store (GApps)",
-    "include_gapps_hint": "Pobiera wydanie LTS MustardChef/WSABuilds z Google Play Services zamiast NoGApps.",
+    "include_gapps_hint": "Używa WSABuilds LTS ze Sklepem Google Play zamiast NoGApps.",
     "enable_developer_mode": "Automatycznie włącz Tryb dewelopera",
-    "enable_developer_mode_hint": "Wymagane do instalowania aplikacji .apk spoza Google Play Store.",
+    "enable_developer_mode_hint": "Wymagane do instalacji plików .apk spoza Sklepu Play.",
     "post_install_title": "Po instalacji (otwierane przez WSA PacMan po rejestracji)",
     "associate_apk_files": "Zainstaluj WSA PacMan (instalator .apk i .xapk przez dwuklik)",
     "add_shortcuts_desktop": "Dodaj zainstalowane sklepy i APK na Pulpit",
@@ -115,5 +115,9 @@
   },
   "os": {
     "unsupported_banner": "TINAE wymaga systemu Windows 11 (kompilacja 22000 lub nowsza). System Windows 10 nie jest obsługiwany."
+  },
+  "virt": {
+    "blocked_banner": "Wirtualizacja sprzętowa jest wyłączona w BIOS/UEFI. Włącz VT-x / AMD SVM i uruchom ponownie.",
+    "tutorial_btn": "Jak włączyć wirtualizację"
   }
 }

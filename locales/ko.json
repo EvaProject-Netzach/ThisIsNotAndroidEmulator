@@ -35,9 +35,9 @@
   "options": {
     "section_title": "WSA 변형 및 설치 후 앱",
     "include_gapps": "Google Play Store (GApps) 포함",
-    "include_gapps_hint": "NoGApps 대신 Google Play 서비스가 포함된 MustardChef/WSABuilds LTS 릴리스를 다운로드합니다.",
+    "include_gapps_hint": "NoGApps 대신 Google Play 스토어 포함 WSABuilds LTS 사용.",
     "enable_developer_mode": "개발자 모드 자동 활성화",
-    "enable_developer_mode_hint": "Google Play Store 외부에서 .apk 앱을 설치하는 데 필요합니다.",
+    "enable_developer_mode_hint": "Play 스토어 외부에서 .apk 앱을 설치하는 데 필요합니다.",
     "post_install_title": "설치 후 작업 (등록 후 WSA PacMan으로 열림)",
     "associate_apk_files": "WSA PacMan 설치 (더블 클릭 .apk 및 .xapk 설치 관리자)",
     "add_shortcuts_desktop": "설치된 스토어 및 APK를 바탕 화면에 추가",
@@ -115,5 +115,9 @@
   },
   "os": {
     "unsupported_banner": "TINAE는 Windows 11(빌드 22000 이상)이 필요합니다. Windows 10은 지원되지 않습니다."
+  },
+  "virt": {
+    "blocked_banner": "BIOS/UEFI에서 하드웨어 가상화가 꺼져 있습니다. 설치 전에 VT-x / AMD SVM을 켜고 재부팅하세요.",
+    "tutorial_btn": "가상화 켜는 방법"
   }
 }

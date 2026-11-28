@@ -192,3 +192,40 @@ def test_run_uninstall_handles_command_failure(tmp_path: Path) -> None:
 
     assert result.success is False
     assert "Remove-AppxPackage failed" in (result.error or "")
+
+
+def test_uninstall_kills_all_wsa_processes_and_cleans_desktop_shortcuts(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Uninstall terminates WsaClient/vmmemWSA/adb/wsa_pacman and removes Desktop .lnk."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LocalApp"))
+    monkeypatch.setattr(uninstaller, "unregister_apk_association", lambda _l: None)
+
+    killed_cmds: list[list[str]] = []
+    monkeypatch.setattr(
+        uninstaller.subprocess,
+        "run",
+        lambda cmd, **_kw: killed_cmds.append(list(cmd)),
+    )
+
+    desktop = tmp_path / "Desktop"
+    desktop.mkdir()
+    for lnk in ("Google Play Store.lnk", "F-Droid.lnk", "Aurora Store.lnk"):
+        (desktop / lnk).write_bytes(b"lnk")
+
+    runner = MagicMock()
+    runner.run.return_value = CommandResult(command=["cmd"], returncode=0, stdout="", stderr="")
+    logger = DualLogger(log_file=tmp_path / "uninstall_full.log")
+    result = run_uninstall(
+        logger,
+        runner=runner,
+        app_data_dir=tmp_path / "TINAE",
+        desktop_dir=desktop,
+    )
+    logger.close()
+
+    assert result.success is True
+    for proc_name in ("WsaClient.exe", "vmmemWSA.exe", "adb.exe", "wsa_pacman.exe", "WSA-pacman.exe"):
+        assert ["taskkill", "/F", "/IM", proc_name, "/T"] in killed_cmds
+    for lnk in ("Google Play Store.lnk", "F-Droid.lnk", "Aurora Store.lnk"):
+        assert not (desktop / lnk).exists()

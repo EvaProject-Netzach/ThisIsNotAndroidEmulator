@@ -179,3 +179,18 @@ def test_windows_10_vs_windows_11_os_supported(monkeypatch, tmp_path: Path) -> N
         logger.close()
         assert info.os_family == expected_family
         assert info.os_supported is expected_supported
+
+
+def test_read_motherboard_info_parses_baseboard_cim(monkeypatch) -> None:
+    """read_motherboard_info extracts Win32_BaseBoard manufacturer and product."""
+    monkeypatch.setattr(system_check.os, "name", "nt", raising=False)
+    mock_runner = MagicMock()
+    mock_runner.run.return_value = CommandResult(
+        command=["powershell"],
+        returncode=0,
+        stdout="Gigabyte Technology Co., Ltd.|B650 AORUS ELITE AX\n",
+        stderr="",
+    )
+    mfg, prod = system_check.read_motherboard_info(mock_runner)
+    assert mfg == "Gigabyte Technology Co., Ltd."
+    assert prod == "B650 AORUS ELITE AX"

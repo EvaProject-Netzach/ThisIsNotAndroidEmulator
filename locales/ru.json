@@ -35,9 +35,9 @@
   "options": {
     "section_title": "Вариант WSA и приложения после установки",
     "include_gapps": "Включить Google Play Store (GApps)",
-    "include_gapps_hint": "Загружает LTS-выпуск MustardChef/WSABuilds с Google Play Services вместо NoGApps.",
+    "include_gapps_hint": "WSABuilds LTS с Google Play Store вместо NoGApps.",
     "enable_developer_mode": "Автоматически включить режим разработчика",
-    "enable_developer_mode_hint": "Необходимо для установки приложений .apk вне Google Play Store.",
+    "enable_developer_mode_hint": "Требуется для установки .apk вне Google Play Store.",
     "post_install_title": "После установки (открывается через WSA PacMan после регистрации)",
     "associate_apk_files": "Установить WSA PacMan (установщик .apk и .xapk по двойному клику)",
     "add_shortcuts_desktop": "Добавить установленные магазины и APK на рабочий стол",
@@ -115,5 +115,9 @@
   },
   "os": {
     "unsupported_banner": "Для работы TINAE требуется Windows 11 (сборка 22000 или выше). Windows 10 не поддерживается."
+  },
+  "virt": {
+    "blocked_banner": "Аппаратная виртуализация отключена в BIOS/UEFI. Включите VT-x / AMD SVM и перезагрузите ПК.",
+    "tutorial_btn": "Как включить виртуализацию"
   }
 }

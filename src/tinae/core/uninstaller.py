@@ -43,8 +43,14 @@ class UninstallResult:
 
 
 def _stop_active_processes(runner: CommandRunner, logger: DualLogger) -> None:
-    """Terminate running WSA, ADB, and WSA PacMan processes if active."""
-    for image_name in ("adb.exe", "WSA-pacman.exe"):
+    """Terminate running WSA, VM, ADB, and WSA PacMan processes if active."""
+    for image_name in (
+        "WsaClient.exe",
+        "vmmemWSA.exe",
+        "adb.exe",
+        "WSA-pacman.exe",
+        "wsa_pacman.exe",
+    ):
         try:
             subprocess.run(
                 ["taskkill", "/F", "/IM", image_name, "/T"],
@@ -260,6 +266,7 @@ def run_uninstall(
     revert_system_features: bool = False,
     runner: Optional[CommandRunner] = None,
     app_data_dir: Optional[Path] = None,
+    desktop_dir: Optional[Path] = None,
     on_progress: Optional[UninstallProgressCallback] = None,
 ) -> UninstallResult:
     """Uninstall WSA, WSA PacMan, and TINAE data, optionally reverting system features."""
@@ -283,7 +290,12 @@ def run_uninstall(
         unregister_apk_association(logger)
 
         emit("Cleaning up TINAE files and shortcuts...", 75.0)
-        remove_created_shortcuts(logger, app_data_dir=data_dir)
+        remove_created_shortcuts(
+            logger, app_data_dir=data_dir, desktop_dir=desktop_dir
+        )
+        if desktop_dir is not None and desktop_dir.is_dir():
+            for lnk_name in ("Google Play Store.lnk", "F-Droid.lnk", "Aurora Store.lnk"):
+                (desktop_dir / lnk_name).unlink(missing_ok=True)
         _cleanup_tinae_artifacts(logger, data_dir)
 
         if revert_system_features:

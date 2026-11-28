@@ -84,3 +84,46 @@ def test_windows_10_gui_blocks_install_and_override_while_win11_enables() -> Non
         assert console_panel._os_banner.winfo_manager() == ""
     finally:
         root.destroy()
+
+
+def test_virtualization_disabled_blocks_install_and_opens_board_tutorial(
+    monkeypatch,
+) -> None:
+    """Virtualization=False shows BIOS banner, disables Install, and opens board URL."""
+    import customtkinter as ctk
+    from tinae.core.i18n import I18nManager
+    from tinae.gui.console_panel import ConsolePanel
+
+    opened_urls: list[str] = []
+    monkeypatch.setattr("tinae.gui.console_panel.webbrowser.open", opened_urls.append)
+
+    root = ctk.CTk()
+    root.withdraw()
+    try:
+        i18n = I18nManager(locales_dir=Path("locales"), default_language="en")
+        panel = ConsolePanel(
+            root,
+            i18n,
+            on_install=lambda: None,
+            on_continue=lambda: None,
+            on_cancel=lambda: None,
+            on_uninstall=lambda: None,
+            on_verify=lambda: None,
+            on_open_logs=lambda: None,
+            on_launch_wsa=lambda: None,
+        )
+
+        panel.set_virtualization_status(False, "ASUS", "ROG STRIX B550")
+        assert panel._primary_button.cget("state") == "disabled"
+        assert panel._virt_banner.winfo_manager() == "grid"
+        assert "BIOS" in panel._virt_banner_label.cget("text")
+
+        panel._open_virt_tutorial()
+        assert len(opened_urls) == 1
+        assert "ASUS" in opened_urls[0] and "B550" in opened_urls[0]
+
+        panel.set_virtualization_status(True, "ASUS", "ROG STRIX B550")
+        assert panel._primary_button.cget("state") == "normal"
+        assert panel._virt_banner.winfo_manager() == ""
+    finally:
+        root.destroy()

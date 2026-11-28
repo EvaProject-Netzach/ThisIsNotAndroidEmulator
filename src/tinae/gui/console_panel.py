@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from typing import Callable, Literal, Optional
+import urllib.parse
+import webbrowser
 
 import customtkinter as ctk
 
@@ -44,14 +46,18 @@ class ConsolePanel(ctk.CTkFrame):
         self._on_install = on_install
         self._on_continue = on_continue
         self._is_running = False
+        self._is_uninstalling = False
         self._is_indeterminate = False
         self._os_blocked = False
+        self._virt_blocked = False
+        self._board_mfg: Optional[str] = None
+        self._board_prod: Optional[str] = None
         self._install_state: InstallButtonState = "ready"
         self._last_report: Optional[InstallationStatusReport] = None
         self._transient_state: Optional[InstallationState] = InstallationState.CALCULATING
 
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(3, weight=1, minsize=110)
+        self.grid_rowconfigure(4, weight=1, minsize=72)
 
         self._os_banner = ctk.CTkFrame(
             self,
@@ -60,7 +66,7 @@ class ConsolePanel(ctk.CTkFrame):
             border_width=1,
             corner_radius=8,
         )
-        self._os_banner.grid(row=0, column=0, sticky="ew", padx=16, pady=(10, 0))
+        self._os_banner.grid(row=0, column=0, sticky="ew", padx=16, pady=(6, 2))
         self._os_banner.grid_columnconfigure(0, weight=1)
         self._os_banner_label = ctk.CTkLabel(
             self._os_banner,
@@ -71,11 +77,42 @@ class ConsolePanel(ctk.CTkFrame):
             justify="left",
             wraplength=820,
         )
-        self._os_banner_label.grid(row=0, column=0, sticky="ew", padx=12, pady=6)
+        self._os_banner_label.grid(row=0, column=0, sticky="ew", padx=12, pady=5)
         self._os_banner.grid_remove()
 
+        self._virt_banner = ctk.CTkFrame(
+            self,
+            fg_color=("#FEF3C7", "#451A03"),
+            border_color=("#D97706", "#D97706"),
+            border_width=1,
+            corner_radius=8,
+        )
+        self._virt_banner.grid(row=1, column=0, sticky="ew", padx=16, pady=(6, 2))
+        self._virt_banner.grid_columnconfigure(0, weight=1)
+        self._virt_banner_label = ctk.CTkLabel(
+            self._virt_banner,
+            text="",
+            text_color=("#92400E", "#FCD34D"),
+            font=ctk.CTkFont(size=12, weight="bold"),
+            anchor="w",
+            justify="left",
+            wraplength=600,
+        )
+        self._virt_banner_label.grid(row=0, column=0, sticky="ew", padx=(12, 8), pady=5)
+        self._virt_tutorial_btn = ctk.CTkButton(
+            self._virt_banner,
+            text="",
+            width=190,
+            height=28,
+            fg_color=("#D97706", "#B45309"),
+            hover_color=("#B45309", "#92400E"),
+            command=self._open_virt_tutorial,
+        )
+        self._virt_tutorial_btn.grid(row=0, column=1, sticky="e", padx=(0, 10), pady=5)
+        self._virt_banner.grid_remove()
+
         controls_row = ctk.CTkFrame(self, fg_color="transparent")
-        controls_row.grid(row=1, column=0, sticky="ew", padx=16, pady=(10, 6))
+        controls_row.grid(row=2, column=0, sticky="ew", padx=16, pady=(6, 4))
         controls_row.grid_columnconfigure(1, weight=1)
 
         self._primary_button = ctk.CTkButton(
@@ -132,7 +169,7 @@ class ConsolePanel(ctk.CTkFrame):
         self._clear_button.grid(row=0, column=4)
 
         progress_row = ctk.CTkFrame(self, fg_color="transparent")
-        progress_row.grid(row=2, column=0, sticky="ew", padx=16, pady=(0, 8))
+        progress_row.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 4))
         progress_row.grid_columnconfigure(0, weight=1)
 
         self._status_label = ctk.CTkLabel(
@@ -141,7 +178,7 @@ class ConsolePanel(ctk.CTkFrame):
             anchor="w",
             font=ctk.CTkFont(size=12),
         )
-        self._status_label.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        self._status_label.grid(row=0, column=0, sticky="ew", pady=(0, 2))
 
         self._progress_bar = ctk.CTkProgressBar(progress_row)
         self._progress_bar.grid(row=1, column=0, sticky="ew")
@@ -150,16 +187,16 @@ class ConsolePanel(ctk.CTkFrame):
         self._textbox = ctk.CTkTextbox(
             self,
             wrap="none",
-            height=110,
+            height=78,
             font=ctk.CTkFont(family="Consolas", size=12),
             fg_color=("#111827", "#0B0F19"),
             text_color=("#E5E7EB", "#E5E7EB"),
             state="disabled",
         )
-        self._textbox.grid(row=3, column=0, sticky="nsew", padx=16, pady=(0, 8))
+        self._textbox.grid(row=4, column=0, sticky="nsew", padx=16, pady=(0, 4))
 
         status_row = ctk.CTkFrame(self, fg_color="transparent")
-        status_row.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 10))
+        status_row.grid(row=5, column=0, sticky="ew", padx=16, pady=(0, 6))
         status_row.grid_columnconfigure(0, weight=1)
 
         self._banner_frame = ctk.CTkFrame(
@@ -249,6 +286,31 @@ class ConsolePanel(ctk.CTkFrame):
             self._os_banner.grid_remove()
         self.refresh_texts()
 
+    def set_virtualization_status(
+        self,
+        enabled: Optional[bool],
+        board_mfg: Optional[str] = None,
+        board_prod: Optional[str] = None,
+    ) -> None:
+        """Show/hide BIOS virtualization block banner and disable Install if False."""
+        self._virt_blocked = enabled is False
+        self._board_mfg = board_mfg
+        self._board_prod = board_prod
+        if self._virt_blocked:
+            self._virt_banner.grid()
+        else:
+            self._virt_banner.grid_remove()
+        self.refresh_texts()
+
+    def _open_virt_tutorial(self) -> None:
+        parts = ["how to enable virtualization in BIOS"]
+        if self._board_mfg:
+            parts.append(self._board_mfg)
+        if self._board_prod:
+            parts.append(self._board_prod)
+        query = urllib.parse.quote_plus(" ".join(parts))
+        webbrowser.open(f"https://www.google.com/search?q={query}")
+
     def set_install_state(self, state: InstallButtonState) -> None:
         """Apply one of the 3 install button states: ready, resume_pending, already_installed."""
         self._install_state = state
@@ -257,6 +319,7 @@ class ConsolePanel(ctk.CTkFrame):
     def set_running(self, running: bool, *, uninstalling: bool = False) -> None:
         """Toggle install/cancel/uninstall button states during operations."""
         self._is_running = running
+        self._is_uninstalling = running and uninstalling
         if not running and self._is_indeterminate:
             self._progress_bar.stop()
             self._progress_bar.configure(mode="determinate")
@@ -321,7 +384,11 @@ class ConsolePanel(ctk.CTkFrame):
         """Refresh all localized button labels and state styling."""
         if self._is_running:
             self._primary_button.configure(
-                text=self._i18n.t("actions.installing_button"),
+                text=self._i18n.t(
+                    "actions.uninstalling_button"
+                    if self._is_uninstalling
+                    else "actions.installing_button"
+                ),
                 state="disabled",
             )
             self._uninstall_button.configure(state="disabled")
@@ -333,22 +400,26 @@ class ConsolePanel(ctk.CTkFrame):
             )
             self._uninstall_button.configure(state="normal")
         elif self._install_state == "resume_pending":
+            blocked = self._os_blocked or self._virt_blocked
             self._primary_button.configure(
                 text=self._i18n.t("actions.continue_finish_button"),
-                state="disabled" if self._os_blocked else "normal",
-                fg_color=("gray65", "gray30") if self._os_blocked else ("#2563EB", "#2563EB"),
+                state="disabled" if blocked else "normal",
+                fg_color=("gray65", "gray30") if blocked else ("#2563EB", "#2563EB"),
                 hover_color=("#1D4ED8", "#1D4ED8"),
             )
             self._uninstall_button.configure(state="normal")
         else:
+            blocked = self._os_blocked or self._virt_blocked
             self._primary_button.configure(
                 text=self._i18n.t("actions.install_button"),
-                state="disabled" if self._os_blocked else "normal",
-                fg_color=("gray65", "gray30") if self._os_blocked else ("#1F6AA5", "#1F6AA5"),
+                state="disabled" if blocked else "normal",
+                fg_color=("gray65", "gray30") if blocked else ("#1F6AA5", "#1F6AA5"),
             )
             self._uninstall_button.configure(state="normal")
 
         self._os_banner_label.configure(text=self._i18n.t("os.unsupported_banner"))
+        self._virt_banner_label.configure(text=self._i18n.t("virt.blocked_banner"))
+        self._virt_tutorial_btn.configure(text=self._i18n.t("virt.tutorial_btn"))
 
         self._verify_button.configure(
             text=self._i18n.t("actions.verify_button"),

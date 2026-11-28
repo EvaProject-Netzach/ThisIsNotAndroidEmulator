@@ -146,6 +146,36 @@ def detect_free_disk_gb(target_path: Optional[Path] = None) -> Optional[float]:
         return None
 
 
+def read_motherboard_info(
+    runner: Optional[CommandRunner] = None,
+) -> tuple[Optional[str], Optional[str]]:
+    """Query Win32_BaseBoard manufacturer and product name via PowerShell CIM."""
+    if os.name != "nt" or runner is None:
+        return None, None
+    ps_script = (
+        "$b = Get-CimInstance -ClassName Win32_BaseBoard -ErrorAction SilentlyContinue | "
+        "Select-Object -First 1; "
+        "if ($b) { Write-Output ($b.Manufacturer + '|' + $b.Product) }"
+    )
+    try:
+        result = runner.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            timeout=10.0,
+            source="system_check",
+        )
+    except CommandExecutionError:
+        return None, None
+
+    if not result.succeeded:
+        return None, None
+
+    line = (result.stdout or "").strip().splitlines()[0] if (result.stdout or "").strip() else ""
+    if "|" not in line:
+        return None, None
+    mfg, prod = (part.strip() or None for part in line.split("|", 1))
+    return mfg, prod
+
+
 def detect_cpu_virtualization(runner: CommandRunner) -> Optional[bool]:
     """Detect whether hardware virtualization is enabled in CPU/firmware."""
     ps_script = (
@@ -250,6 +280,7 @@ def inspect_system(
     total_ram_gb = detect_total_ram_gb()
     free_disk_gb = detect_free_disk_gb(disk_path)
     virtualization_enabled = detect_cpu_virtualization(cmd_runner)
+    board_manufacturer, board_product = read_motherboard_info(cmd_runner)
     dism_features = check_dism_features(cmd_runner)
     detected_target = resolve_target_platform(os_family, arch)
 
@@ -265,6 +296,8 @@ def inspect_system(
         total_ram_gb=total_ram_gb,
         free_disk_gb=free_disk_gb,
         os_supported=build_number >= WIN11_MIN_BUILD,
+        board_manufacturer=board_manufacturer,
+        board_product=board_product,
     )
 
     logger.info(

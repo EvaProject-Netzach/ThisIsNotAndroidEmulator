@@ -35,9 +35,9 @@
   "options": {
     "section_title": "WSA 变体与安装后应用",
     "include_gapps": "包含 Google Play Store (GApps)",
-    "include_gapps_hint": "下载带有 Google Play 服务的 MustardChef/WSABuilds LTS 版本，而非 NoGApps。",
+    "include_gapps_hint": "使用含 Google Play 商店的 WSABuilds LTS（替代 NoGApps）。",
     "enable_developer_mode": "自动启用开发人员模式",
-    "enable_developer_mode_hint": "从 Google Play Store 以外安装 .apk 应用所必需。",
+    "enable_developer_mode_hint": "从 Google Play 商店以外侧载 .apk 应用所需。",
     "post_install_title": "安装后操作（注册后通过 WSA PacMan 打开）",
     "associate_apk_files": "安装 WSA PacMan（双击安装 .apk 和 .xapk）",
     "add_shortcuts_desktop": "将已安装的商店和 APK 添加到桌面",
@@ -115,5 +115,9 @@
   },
   "os": {
     "unsupported_banner": "TINAE 需要 Windows 11（内部版本 22000 或更高版本）。不支持 Windows 10。"
+  },
+  "virt": {
+    "blocked_banner": "BIOS/UEFI 中硬件虚拟化已禁用。安装前请启用 VT-x / AMD SVM 并重启。",
+    "tutorial_btn": "如何启用虚拟化"
   }
 }

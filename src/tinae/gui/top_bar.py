@@ -29,7 +29,7 @@ class TopBar(ctk.CTkFrame):
         self.grid_columnconfigure(0, weight=1)
 
         title_frame = ctk.CTkFrame(self, fg_color="transparent")
-        title_frame.grid(row=0, column=0, sticky="w", padx=16, pady=12)
+        title_frame.grid(row=0, column=0, sticky="w", padx=16, pady=8)
 
         self._title_label = ctk.CTkLabel(
             title_frame,
@@ -47,7 +47,7 @@ class TopBar(ctk.CTkFrame):
         self._subtitle_label.pack(side="left", padx=(10, 0), pady=(4, 0))
 
         lang_frame = ctk.CTkFrame(self, fg_color="transparent")
-        lang_frame.grid(row=0, column=1, sticky="e", padx=16, pady=12)
+        lang_frame.grid(row=0, column=1, sticky="e", padx=16, pady=8)
 
         self._lang_label = ctk.CTkLabel(
             lang_frame,
