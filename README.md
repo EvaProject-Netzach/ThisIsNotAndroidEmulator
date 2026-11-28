@@ -1,6 +1,6 @@
 <div align="center">
 
-# TINAE: "This Is Not Android Emulator"
+"This Is Not Android Emulator"
 
 **Native Android APK & XAPK deployment utility for Windows 11 powered by Windows Subsystem for Android™ (WSA).**
 
