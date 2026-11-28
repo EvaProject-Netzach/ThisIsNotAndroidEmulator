@@ -111,7 +111,10 @@
     "title": "Noch ein letzter Schritt",
     "instructions": "1. Öffnen Sie PowerShell (oder Windows-Terminal).\n2. Fügen Sie den Befehl unten ein und drücken Sie Enter (schließt automatisch).\n3. Kehren Sie hierher zurück und klicken Sie auf Installation prüfen.",
     "copy_btn": "Befehl kopieren",
-    "copied": "Kopiert!"
+    "copied": "Kopiert!",
+    "auto_apply_btn": "Automatisch anwenden",
+    "auto_applied": "Verknüpfung angewendet und Explorer aktualisiert.",
+    "fallback_needed": "Windows blockiert UserChoice. Befehl kopieren und in PowerShell ausführen:"
   },
   "os": {
     "unsupported_banner": "TINAE erfordert Windows 11 (Build 22000 oder neuer). Windows 10 wird nicht unterstützt."

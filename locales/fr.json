@@ -111,7 +111,10 @@
     "title": "Une dernière étape",
     "instructions": "1. Ouvrez PowerShell (ou Terminal Windows).\n2. Collez la commande ci-dessous et appuyez sur Entrée (elle se fermera seule).\n3. Revenez ici et cliquez sur Vérifier l'installation.",
     "copy_btn": "Copier la commande",
-    "copied": "Copié !"
+    "copied": "Copié !",
+    "auto_apply_btn": "Appliquer automatiquement",
+    "auto_applied": "Association appliquée et Explorateur actualisé.",
+    "fallback_needed": "Windows a bloqué UserChoice. Copiez et exécutez la commande ci-dessous dans PowerShell :"
   },
   "os": {
     "unsupported_banner": "TINAE nécessite Windows 11 (build 22000 ou ultérieur). Windows 10 n'est pas pris en charge."

@@ -111,7 +111,10 @@
     "title": "還差最後一步",
     "instructions": "1. 開啟 PowerShell（或 Windows 終端機）。\n2. 貼上下方指令並按 Enter（完成後會自動關閉）。\n3. 返回此處並點擊驗證安裝。",
     "copy_btn": "複製指令",
-    "copied": "已複製！"
+    "copied": "已複製！",
+    "auto_apply_btn": "自動套用",
+    "auto_applied": "已套用檔案關聯並重新整理檔案總管。",
+    "fallback_needed": "Windows 鎖定了 UserChoice。請複製並在 PowerShell 中執行備用指令："
   },
   "os": {
     "unsupported_banner": "TINAE 需要 Windows 11（組建 22000 或更新版本）。不支援 Windows 10。"

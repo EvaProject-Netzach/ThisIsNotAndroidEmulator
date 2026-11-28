@@ -247,8 +247,13 @@ class TinaeApp(ctk.CTk):
             pass
 
     def _fix_installation(self) -> None:
-        """Open the guided Final Step modal with the UserChoice PowerShell command."""
-        dialog = FinalStepDialog(self, self._i18n)
+        """Open the guided Final Step modal with native association & fallback."""
+        dialog = FinalStepDialog(
+            self,
+            self._i18n,
+            logger=self._logger,
+            on_verified=self._verify_installation,
+        )
         self.wait_window(dialog)
 
     def bring_to_front(self) -> None:
@@ -389,7 +394,12 @@ class TinaeApp(ctk.CTk):
                 self._last_install_config is not None
                 and self._last_install_config.associate_apk_files
             ):
-                final_dialog = FinalStepDialog(self, self._i18n)
+                final_dialog = FinalStepDialog(
+                    self,
+                    self._i18n,
+                    logger=self._logger,
+                    on_verified=self._verify_installation,
+                )
                 self.wait_window(final_dialog)
             messagebox.showinfo(
                 self._i18n.t("app.title"),

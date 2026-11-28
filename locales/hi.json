@@ -111,7 +111,10 @@
     "title": "एक अंतिम चरण बाकी है",
     "instructions": "1. PowerShell (या Windows Terminal) खोलें।\n2. नीचे दिया गया कमांड पेस्ट करें और Enter दबाएँ (यह अपने आप बंद हो जाएगा)।\n3. यहाँ वापस आएँ और इंस्टॉलेशन जांचें पर क्लिक करें।",
     "copy_btn": "कमांड कॉपी करें",
-    "copied": "कॉपी हो गया!"
+    "copied": "कॉपी हो गया!",
+    "auto_apply_btn": "स्वचालित लागू करें",
+    "auto_applied": "फाइल एसोसिएशन लागू हो गया और एक्सप्लोरर रीफ़्रेश हुआ।",
+    "fallback_needed": "Windows ने UserChoice को ब्लॉक किया है। PowerShell में नीचे दिया कमांड चलाएँ:"
   },
   "os": {
     "unsupported_banner": "TINAE के लिए Windows 11 (बिल्ड 22000 या नया) आवश्यक है। Windows 10 समर्थित नहीं है।"

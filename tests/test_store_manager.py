@@ -234,3 +234,51 @@ def test_open_apk_finds_nested_wsa_pacman_and_adb(monkeypatch, tmp_path: Path) -
     assert main_mod._handle_open_apk(apk) == 0
     assert runs == [[str(adb_exe), "connect", "127.0.0.1:58526"]]
     assert popens == [([str(pacman_exe), str(apk.resolve())], str(nested))]
+
+
+def test_apply_apk_association_native_success_and_permission_error(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """apply_apk_association_native deletes UserChoice via winreg or falls back on PermissionError."""
+    from tinae.core.store_manager import apply_apk_association_native
+
+    deleted: list[str] = []
+    shchange_calls: list[tuple[int, int]] = []
+
+    def fake_delete_ok(_hive, subkey: str) -> None:
+        deleted.append(subkey)
+        if ".xapk" in subkey:
+            raise FileNotFoundError("no xapk UserChoice")
+
+    fake_winreg_ok = SimpleNamespace(
+        HKEY_CURRENT_USER="HKCU",
+        DeleteKey=fake_delete_ok,
+    )
+    fake_shell32 = SimpleNamespace(
+        SHChangeNotify=lambda evt, flags, _d1, _d2: shchange_calls.append((evt, flags))
+    )
+    monkeypatch.setattr(store_manager, "winreg", fake_winreg_ok)
+    monkeypatch.setattr(store_manager.os, "name", "nt", raising=False)
+    monkeypatch.setattr(
+        store_manager.ctypes,
+        "windll",
+        SimpleNamespace(shell32=fake_shell32),
+        raising=False,
+    )
+
+    logger = DualLogger(log_file=tmp_path / "native_assoc.log")
+    assert apply_apk_association_native(logger) is True
+    assert len(deleted) == 2
+    assert shchange_calls == [(store_manager.SHCNE_ASSOCCHANGED, store_manager.SHCNF_IDLIST)]
+
+    # PermissionError case (Windows blocked UserChoice)
+    def fake_delete_denied(_hive, _subkey: str) -> None:
+        raise PermissionError("Access is denied")
+
+    monkeypatch.setattr(
+        store_manager,
+        "winreg",
+        SimpleNamespace(HKEY_CURRENT_USER="HKCU", DeleteKey=fake_delete_denied),
+    )
+    assert apply_apk_association_native(logger) is False
+    logger.close()

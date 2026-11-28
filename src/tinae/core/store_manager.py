@@ -186,6 +186,48 @@ def unregister_apk_association(logger: DualLogger) -> None:
     )
 
 
+def apply_apk_association_native(logger: Optional[DualLogger] = None) -> bool:
+    """Clear ``.apk``/``.xapk`` UserChoice via ``winreg`` and notify Explorer via ``SHChangeNotify``.
+
+    Returns ``True`` if cleared (ignoring missing keys) and Explorer notified,
+    or ``False`` if Windows raised ``PermissionError`` (UserChoice locked).
+    """
+    if winreg is None:
+        return False
+
+    for ext in APK_EXTENSIONS:
+        subkey = rf"{EXPLORER_FILE_EXTS_BASE}\{ext}\UserChoice"
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, subkey)
+            if logger is not None:
+                logger.info(f"Deleted UserChoice key: {subkey}", source="store_manager")
+        except FileNotFoundError:
+            continue
+        except PermissionError as exc:
+            if logger is not None:
+                logger.warning(
+                    f"Cannot remove {subkey} natively ({exc}); PowerShell fallback required.",
+                    source="store_manager",
+                )
+            return False
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 2:
+                continue
+            if logger is not None:
+                logger.warning(
+                    f"Failed deleting {subkey}: {exc}", source="store_manager"
+                )
+            return False
+
+    _notify_shell_assoc_changed()
+    if logger is not None:
+        logger.info(
+            "Applied native .apk/.xapk file association and notified Shell (SHCNE_ASSOCCHANGED).",
+            source="store_manager",
+        )
+    return True
+
+
 def find_wsa_pacman_executable(
     app_data_dir: Optional[Path] = None,
 ) -> Optional[Path]:

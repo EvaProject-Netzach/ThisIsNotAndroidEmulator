@@ -127,3 +127,39 @@ def test_virtualization_disabled_blocks_install_and_opens_board_tutorial(
         assert panel._virt_banner.winfo_manager() == ""
     finally:
         root.destroy()
+
+
+def test_final_step_dialog_auto_apply_and_fallback(monkeypatch) -> None:
+    """FinalStepDialog applies natively and reveals PowerShell fallback on PermissionError."""
+    import customtkinter as ctk
+    from tinae.core.i18n import I18nManager
+    from tinae.gui.final_step_dialog import FinalStepDialog
+
+    verified_calls: list[bool] = []
+    root = ctk.CTk()
+    root.withdraw()
+    try:
+        i18n = I18nManager(locales_dir=Path("locales"), default_language="en")
+        dlg = FinalStepDialog(
+            root, i18n, on_verified=lambda: verified_calls.append(True)
+        )
+        assert dlg._fallback_frame.winfo_manager() == ""
+
+        monkeypatch.setattr(
+            "tinae.gui.final_step_dialog.apply_apk_association_native",
+            lambda _l: False,
+        )
+        dlg._auto_apply()
+        assert len(verified_calls) == 1
+        assert dlg._fallback_frame.winfo_manager() == "grid"
+
+        monkeypatch.setattr(
+            "tinae.gui.final_step_dialog.apply_apk_association_native",
+            lambda _l: True,
+        )
+        dlg._auto_apply()
+        assert len(verified_calls) == 2
+        assert dlg._fallback_frame.winfo_manager() == ""
+        dlg.destroy()
+    finally:
+        root.destroy()

@@ -111,7 +111,10 @@
     "title": "Falta un último paso",
     "instructions": "1. Abre PowerShell (o Terminal de Windows).\n2. Pega el comando de abajo y presiona Enter (se cerrará solo al terminar).\n3. Regresa aquí y pulsa Verificar instalación.",
     "copy_btn": "Copiar comando",
-    "copied": "¡Copiado!"
+    "copied": "¡Copiado!",
+    "auto_apply_btn": "Aplicar automáticamente",
+    "auto_applied": "Asociación aplicada y Explorador actualizado.",
+    "fallback_needed": "Windows bloqueó UserChoice. Copia y ejecuta este comando de respaldo en PowerShell:"
   },
   "os": {
     "unsupported_banner": "TINAE requiere Windows 11 (compilación 22000 o superior). Windows 10 no está soportado."

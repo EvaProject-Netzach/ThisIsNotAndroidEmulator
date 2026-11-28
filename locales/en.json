@@ -111,7 +111,10 @@
     "title": "One Last Step",
     "instructions": "1. Open PowerShell (or Windows Terminal).\n2. Paste the command below and press Enter (it will close automatically).\n3. Return here and click Verify Installation.",
     "copy_btn": "Copy command",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "auto_apply_btn": "Apply Automatically",
+    "auto_applied": "Association applied and Explorer refreshed.",
+    "fallback_needed": "Windows blocked UserChoice modification. Copy and run the fallback command in PowerShell:"
   },
   "os": {
     "unsupported_banner": "TINAE requires Windows 11 (build 22000 or newer). Windows 10 is not supported."

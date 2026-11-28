@@ -111,7 +111,10 @@
     "title": "마지막 한 단계 남았습니다",
     "instructions": "1. PowerShell(또는 Windows 터미널)을 엽니다.\n2. 아래 명령을 붙여넣고 Enter 키를 누릅니다(완료 후 자동으로 닫힙니다).\n3. 여기로 돌아와 설치 확인을 클릭하세요.",
     "copy_btn": "명령 복사",
-    "copied": "복사됨!"
+    "copied": "복사됨!",
+    "auto_apply_btn": "자동으로 적용",
+    "auto_applied": "연결이 적용되었고 탐색기가 새로 고쳐졌습니다.",
+    "fallback_needed": "Windows가 UserChoice 수정을 차단했습니다. PowerShell에서 아래 명령을 실행하세요:"
   },
   "os": {
     "unsupported_banner": "TINAE는 Windows 11(빌드 22000 이상)이 필요합니다. Windows 10은 지원되지 않습니다."

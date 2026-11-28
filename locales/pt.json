@@ -111,7 +111,10 @@
     "title": "Falta um último passo",
     "instructions": "1. Abra o PowerShell (ou Terminal do Windows).\n2. Cole o comando abaixo e pressione Enter (ele fechará sozinho).\n3. Volte aqui e clique em Verificar instalação.",
     "copy_btn": "Copiar comando",
-    "copied": "Copiado!"
+    "copied": "Copiado!",
+    "auto_apply_btn": "Aplicar automaticamente",
+    "auto_applied": "Associação aplicada e Explorer atualizado.",
+    "fallback_needed": "O Windows bloqueou UserChoice. Copie e execute o comando alternativo no PowerShell:"
   },
   "os": {
     "unsupported_banner": "O TINAE requer o Windows 11 (compilação 22000 ou superior). O Windows 10 não é compatível."
