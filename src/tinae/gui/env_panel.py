@@ -86,7 +86,11 @@ class EnvPanel(ctk.CTkFrame):
         self._override_menu = ctk.CTkOptionMenu(
             bottom_bar,
             variable=self._override_menu_var,
-            values=[t.display_name for t in TargetPlatform],
+            values=[
+                t.display_name
+                for t in TargetPlatform
+                if t in (TargetPlatform.WIN11_X64, TargetPlatform.WIN11_ARM64)
+            ],
             command=self._on_override_selected,
             width=210,
             height=26,
@@ -207,7 +211,11 @@ class EnvPanel(ctk.CTkFrame):
         self._ram_warning_label.configure(text=self._i18n.t("env.low_ram_warning"))
 
         reset_label = self._i18n.t("env.override_reset")
-        options = [reset_label] + [t.display_name for t in TargetPlatform]
+        options = [reset_label] + [
+            t.display_name
+            for t in TargetPlatform
+            if t in (TargetPlatform.WIN11_X64, TargetPlatform.WIN11_ARM64)
+        ]
         self._override_menu.configure(values=options)
         if self._manual_override is not None:
             self._override_menu_var.set(self._manual_override.display_name)
