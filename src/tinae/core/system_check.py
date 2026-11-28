@@ -264,6 +264,7 @@ def inspect_system(
         detected_target=detected_target,
         total_ram_gb=total_ram_gb,
         free_disk_gb=free_disk_gb,
+        os_supported=build_number >= WIN11_MIN_BUILD,
     )
 
     logger.info(

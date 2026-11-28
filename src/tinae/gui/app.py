@@ -160,6 +160,8 @@ class TinaeApp(ctk.CTk):
     def _handle_startup_check(self, startup: _StartupCheckResult) -> None:
         """Apply the 3 install button states and bottom banner from startup inspection."""
         self._env_panel.set_system_info(startup.system_info)
+        self._env_panel.set_os_supported(startup.system_info.os_supported)
+        self._console_panel.set_os_supported(startup.system_info.os_supported)
         self._console_panel.set_status_report(startup.status_report)
         dism_ready = startup.status_report.dism_ready
 
@@ -192,6 +194,11 @@ class TinaeApp(ctk.CTk):
     def _start_install(self) -> None:
         """Lock controls and launch the installation pipeline in a worker thread."""
         if self._orchestrator.is_running:
+            return
+        if (
+            self._env_panel._system_info is not None
+            and not self._env_panel._system_info.os_supported
+        ):
             return
 
         target = self._env_panel.get_selected_target()

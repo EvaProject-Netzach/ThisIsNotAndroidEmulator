@@ -40,3 +40,47 @@ def test_required_assets_exist() -> None:
     assert resource_path("assets/flags/en.png").is_file()
     assert resource_path("assets/flags/es.png").is_file()
     assert resource_path("assets/icons/tinae.ico").is_file()
+
+
+def test_windows_10_gui_blocks_install_and_override_while_win11_enables() -> None:
+    """EnvPanel and ConsolePanel disable Install & override on Win10 and enable on Win11."""
+    import customtkinter as ctk
+    from tinae.core.i18n import I18nManager
+    from tinae.gui.console_panel import ConsolePanel
+    from tinae.gui.env_panel import EnvPanel
+
+    root = ctk.CTk()
+    root.withdraw()
+    try:
+        i18n = I18nManager(locales_dir=Path("locales"), default_language="en")
+        env_panel = EnvPanel(root, i18n)
+        console_panel = ConsolePanel(
+            root,
+            i18n,
+            on_install=lambda: None,
+            on_continue=lambda: None,
+            on_cancel=lambda: None,
+            on_uninstall=lambda: None,
+            on_verify=lambda: None,
+            on_open_logs=lambda: None,
+            on_launch_wsa=lambda: None,
+        )
+
+        # Windows 10 (unsupported)
+        env_panel.set_os_supported(False)
+        env_panel.set_controls_enabled(True)
+        console_panel.set_os_supported(False)
+        assert console_panel._primary_button.cget("state") == "disabled"
+        assert env_panel._override_menu.cget("state") == "disabled"
+        assert console_panel._os_banner.winfo_manager() == "grid"
+        assert "Windows 11" in console_panel._os_banner_label.cget("text")
+
+        # Windows 11 (supported)
+        env_panel.set_os_supported(True)
+        env_panel.set_controls_enabled(True)
+        console_panel.set_os_supported(True)
+        assert console_panel._primary_button.cget("state") == "normal"
+        assert env_panel._override_menu.cget("state") == "normal"
+        assert console_panel._os_banner.winfo_manager() == ""
+    finally:
+        root.destroy()

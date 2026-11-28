@@ -101,6 +101,7 @@ class SystemInfo:
     detected_target: Optional[TargetPlatform] = None
     total_ram_gb: Optional[float] = None
     free_disk_gb: Optional[float] = None
+    os_supported: bool = True
 
 
 @dataclass(frozen=True)

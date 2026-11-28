@@ -18,6 +18,7 @@ class EnvPanel(ctk.CTkFrame):
         self._i18n = i18n
         self._system_info: Optional[SystemInfo] = None
         self._manual_override: Optional[TargetPlatform] = None
+        self._os_supported: bool = True
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_columnconfigure(3, weight=1)
@@ -137,9 +138,15 @@ class EnvPanel(ctk.CTkFrame):
             return self._system_info.detected_target
         return TargetPlatform.WIN11_X64
 
+    def set_os_supported(self, supported: bool) -> None:
+        """Disable manual version selector permanently on unsupported OS (< Windows 11)."""
+        self._os_supported = supported
+        self._override_menu.configure(state="normal" if supported else "disabled")
+
     def set_controls_enabled(self, enabled: bool) -> None:
         """Enable or disable manual target selection during installation."""
-        self._override_menu.configure(state="normal" if enabled else "disabled")
+        effective = enabled and self._os_supported
+        self._override_menu.configure(state="normal" if effective else "disabled")
 
     def _format_bool(self, val: Optional[bool]) -> str:
         if val is True:
@@ -173,7 +180,9 @@ class EnvPanel(ctk.CTkFrame):
         else:
             self._target_value.configure(text=selected.display_name)
 
-        if info.detected_target is None and self._manual_override is None:
+        if not info.os_supported:
+            self._status_label.configure(text=self._i18n.t("os.unsupported_banner"))
+        elif info.detected_target is None and self._manual_override is None:
             self._status_label.configure(text=self._i18n.t("env.status_unsupported"))
         elif any(f.enabled is False for f in info.dism_features):
             self._status_label.configure(text=self._i18n.t("env.status_missing_features"))

@@ -112,5 +112,8 @@
     "instructions": "1. Open PowerShell (or Windows Terminal).\n2. Paste the command below and press Enter (it will close automatically).\n3. Return here and click Verify Installation.",
     "copy_btn": "Copy command",
     "copied": "Copied!"
+  },
+  "os": {
+    "unsupported_banner": "TINAE requires Windows 11 (build 22000 or newer). Windows 10 is not supported."
   }
 }

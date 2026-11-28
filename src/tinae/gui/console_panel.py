@@ -45,15 +45,37 @@ class ConsolePanel(ctk.CTkFrame):
         self._on_continue = on_continue
         self._is_running = False
         self._is_indeterminate = False
+        self._os_blocked = False
         self._install_state: InstallButtonState = "ready"
         self._last_report: Optional[InstallationStatusReport] = None
         self._transient_state: Optional[InstallationState] = InstallationState.CALCULATING
 
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1, minsize=110)
+        self.grid_rowconfigure(3, weight=1, minsize=110)
+
+        self._os_banner = ctk.CTkFrame(
+            self,
+            fg_color=("#FDE8E8", "#4A1818"),
+            border_color=("#D93838", "#D93838"),
+            border_width=1,
+            corner_radius=8,
+        )
+        self._os_banner.grid(row=0, column=0, sticky="ew", padx=16, pady=(10, 0))
+        self._os_banner.grid_columnconfigure(0, weight=1)
+        self._os_banner_label = ctk.CTkLabel(
+            self._os_banner,
+            text="",
+            text_color=("#9B1C1C", "#FCA5A5"),
+            font=ctk.CTkFont(size=12, weight="bold"),
+            anchor="w",
+            justify="left",
+            wraplength=820,
+        )
+        self._os_banner_label.grid(row=0, column=0, sticky="ew", padx=12, pady=6)
+        self._os_banner.grid_remove()
 
         controls_row = ctk.CTkFrame(self, fg_color="transparent")
-        controls_row.grid(row=0, column=0, sticky="ew", padx=16, pady=(10, 6))
+        controls_row.grid(row=1, column=0, sticky="ew", padx=16, pady=(10, 6))
         controls_row.grid_columnconfigure(1, weight=1)
 
         self._primary_button = ctk.CTkButton(
@@ -110,7 +132,7 @@ class ConsolePanel(ctk.CTkFrame):
         self._clear_button.grid(row=0, column=4)
 
         progress_row = ctk.CTkFrame(self, fg_color="transparent")
-        progress_row.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 8))
+        progress_row.grid(row=2, column=0, sticky="ew", padx=16, pady=(0, 8))
         progress_row.grid_columnconfigure(0, weight=1)
 
         self._status_label = ctk.CTkLabel(
@@ -134,10 +156,10 @@ class ConsolePanel(ctk.CTkFrame):
             text_color=("#E5E7EB", "#E5E7EB"),
             state="disabled",
         )
-        self._textbox.grid(row=2, column=0, sticky="nsew", padx=16, pady=(0, 8))
+        self._textbox.grid(row=3, column=0, sticky="nsew", padx=16, pady=(0, 8))
 
         status_row = ctk.CTkFrame(self, fg_color="transparent")
-        status_row.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 10))
+        status_row.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 10))
         status_row.grid_columnconfigure(0, weight=1)
 
         self._banner_frame = ctk.CTkFrame(
@@ -217,6 +239,15 @@ class ConsolePanel(ctk.CTkFrame):
             self._progress_bar.configure(mode="indeterminate")
             self._progress_bar.start()
             self._is_indeterminate = True
+
+    def set_os_supported(self, supported: bool) -> None:
+        """Show/hide Windows 11 requirement banner and disable Install on Windows 10."""
+        self._os_blocked = not supported
+        if self._os_blocked:
+            self._os_banner.grid()
+        else:
+            self._os_banner.grid_remove()
+        self.refresh_texts()
 
     def set_install_state(self, state: InstallButtonState) -> None:
         """Apply one of the 3 install button states: ready, resume_pending, already_installed."""
@@ -304,18 +335,20 @@ class ConsolePanel(ctk.CTkFrame):
         elif self._install_state == "resume_pending":
             self._primary_button.configure(
                 text=self._i18n.t("actions.continue_finish_button"),
-                state="normal",
-                fg_color=("#2563EB", "#2563EB"),
+                state="disabled" if self._os_blocked else "normal",
+                fg_color=("gray65", "gray30") if self._os_blocked else ("#2563EB", "#2563EB"),
                 hover_color=("#1D4ED8", "#1D4ED8"),
             )
             self._uninstall_button.configure(state="normal")
         else:
             self._primary_button.configure(
                 text=self._i18n.t("actions.install_button"),
-                state="normal",
-                fg_color=("#1F6AA5", "#1F6AA5"),
+                state="disabled" if self._os_blocked else "normal",
+                fg_color=("gray65", "gray30") if self._os_blocked else ("#1F6AA5", "#1F6AA5"),
             )
             self._uninstall_button.configure(state="normal")
+
+        self._os_banner_label.configure(text=self._i18n.t("os.unsupported_banner"))
 
         self._verify_button.configure(
             text=self._i18n.t("actions.verify_button"),

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
+import re
 from typing import Any, Optional
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 
@@ -12,7 +15,34 @@ from .models import Architecture, ReleaseAsset, TargetPlatform, WindowsFamily
 WSABUILDS_RELEASES_URL = (
     "https://api.github.com/repos/MustardChef/WSABuilds/releases"
 )
+WSABUILDS_WEB_RELEASES_URL = "https://github.com/MustardChef/WSABuilds/releases"
 DEFAULT_TIMEOUT_SECONDS = 15.0
+
+_DOWNLOAD_PATH_RE = re.compile(
+    r"/MustardChef/WSABuilds/releases/download/([^/]+)/([^/?#]+\.7z)$",
+    re.IGNORECASE,
+)
+_TAG_PATH_RE = re.compile(
+    r"/MustardChef/WSABuilds/releases/(?:tag|expanded_assets)/([^/?#]+)$",
+    re.IGNORECASE,
+)
+
+
+class _AnchorHrefParser(HTMLParser):
+    """Collect ``href`` values from ``<a>`` and ``<include-fragment>`` tags."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        tag_lower = tag.lower()
+        if tag_lower not in {"a", "include-fragment"}:
+            return
+        attr_name = "href" if tag_lower == "a" else "src"
+        for k, v in attrs:
+            if k.lower() == attr_name and v:
+                self.hrefs.append(v.strip())
 
 
 class GitHubReleaseError(RuntimeError):
@@ -115,6 +145,118 @@ def select_matching_lts_asset(
     return None
 
 
+def _extract_links_from_html(html_text: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse ``.7z`` download links and release tags from GitHub Releases HTML."""
+    parser = _AnchorHrefParser()
+    parser.feed(html_text)
+    parser.close()
+
+    by_tag: dict[str, list[dict[str, Any]]] = {}
+    ordered_tags: list[str] = []
+    seen_urls: set[str] = set()
+
+    for raw_href in parser.hrefs:
+        abs_url = urljoin("https://github.com", raw_href)
+        path = urlparse(abs_url).path
+
+        dl_match = _DOWNLOAD_PATH_RE.search(path)
+        if dl_match:
+            tag_name = unquote(dl_match.group(1))
+            asset_name = unquote(dl_match.group(2))
+            if abs_url not in seen_urls:
+                seen_urls.add(abs_url)
+                if tag_name not in by_tag:
+                    by_tag[tag_name] = []
+                    ordered_tags.append(tag_name)
+                by_tag[tag_name].append(
+                    {
+                        "name": asset_name,
+                        "browser_download_url": abs_url,
+                        "size": 0,
+                    }
+                )
+            continue
+
+        tag_match = _TAG_PATH_RE.search(path)
+        if tag_match:
+            tag_name = unquote(tag_match.group(1))
+            if tag_name not in ordered_tags:
+                ordered_tags.append(tag_name)
+
+    releases = [
+        {
+            "tag_name": tag_name,
+            "name": tag_name,
+            "draft": False,
+            "prerelease": False,
+            "assets": by_tag[tag_name],
+        }
+        for tag_name in ordered_tags
+        if tag_name in by_tag
+    ]
+    return releases, ordered_tags
+
+
+def _fetch_releases_via_html(
+    http: requests.Session,
+    target: TargetPlatform,
+    timeout: float,
+    logger: DualLogger,
+    web_url: str = WSABUILDS_WEB_RELEASES_URL,
+) -> list[dict[str, Any]]:
+    """Scrape WSABuilds public HTML releases (and expanded assets if needed)."""
+    headers = {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "TINAE-Installer",
+    }
+    response = http.get(web_url, headers=headers, timeout=timeout)
+    response.raise_for_status()
+
+    releases, tags = _extract_links_from_html(response.text)
+    if releases:
+        return releases
+
+    # GitHub's live /releases page lazy-loads asset files via /expanded_assets/<tag>.
+    candidate_tags = [
+        t
+        for t in tags
+        if "lts" in t.lower() and _matches_target_os(t, target.os_family)
+    ][:6]
+    if not candidate_tags:
+        candidate_tags = [t for t in tags if "lts" in t.lower()][:6]
+
+    if not candidate_tags:
+        try:
+            latest_resp = http.get(
+                f"{web_url}/latest", headers=headers, timeout=timeout
+            )
+            latest_resp.raise_for_status()
+            latest_releases, latest_tags = _extract_links_from_html(latest_resp.text)
+            if latest_releases:
+                return latest_releases
+            latest_path_tag = unquote(urlparse(getattr(latest_resp, "url", "")).path.rstrip("/").split("/")[-1])
+            if latest_path_tag and latest_path_tag.lower() != "latest":
+                latest_tags.insert(0, latest_path_tag)
+            candidate_tags = [t for t in latest_tags if "lts" in t.lower()][:4]
+        except requests.RequestException:
+            pass
+
+    scraped: list[dict[str, Any]] = []
+    for tag in candidate_tags:
+        exp_url = f"{web_url}/expanded_assets/{tag}"
+        try:
+            exp_resp = http.get(exp_url, headers=headers, timeout=timeout)
+            exp_resp.raise_for_status()
+            tag_releases, _ = _extract_links_from_html(exp_resp.text)
+            scraped.extend(tag_releases)
+        except requests.RequestException as exc:
+            logger.warning(
+                f"Failed scraping expanded assets for {tag}: {exc}",
+                source="github_client",
+            )
+    return scraped
+
+
 def fetch_latest_lts_asset(
     target: TargetPlatform,
     include_gapps: bool,
@@ -122,24 +264,13 @@ def fetch_latest_lts_asset(
     *,
     session: Optional[requests.Session] = None,
     api_url: str = WSABUILDS_RELEASES_URL,
+    web_url: str = WSABUILDS_WEB_RELEASES_URL,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> ReleaseAsset:
     """Query GitHub Releases for MustardChef/WSABuilds and return the latest LTS asset.
 
-    Args:
-        target: Target Windows OS family and architecture.
-        include_gapps: True for GApps build, False for NoGApps build.
-        logger: DualLogger instance for real-time status logging.
-        session: Optional ``requests.Session`` for connection reuse or testing.
-        api_url: GitHub Releases API URL.
-        timeout: HTTP request timeout in seconds.
-
-    Returns:
-        The matching ``ReleaseAsset``.
-
-    Raises:
-        GitHubReleaseError: On network/HTTP failures, invalid payloads, or when
-            no matching LTS asset exists.
+    Falls back automatically to scraping public GitHub HTML releases when the
+    REST API returns HTTP 403/429 (e.g. CGNAT shared IP rate limit) or fails.
     """
     variant_label = "GApps" if include_gapps else "NoGApps"
     logger.info(
@@ -153,6 +284,9 @@ def fetch_latest_lts_asset(
         "User-Agent": "TINAE-Installer",
     }
 
+    payload: Optional[list[dict[str, Any]]] = None
+    api_error: Optional[Exception] = None
+
     try:
         response = http.get(
             api_url,
@@ -161,20 +295,33 @@ def fetch_latest_lts_asset(
             timeout=timeout,
         )
         response.raise_for_status()
-        payload = response.json()
-    except requests.RequestException as exc:
-        msg = f"Failed to fetch WSABuilds releases from GitHub: {exc}"
-        logger.error(msg, source="github_client")
-        raise GitHubReleaseError(msg) from exc
-    except ValueError as exc:
-        msg = f"Invalid JSON response from GitHub Releases API: {exc}"
-        logger.error(msg, source="github_client")
-        raise GitHubReleaseError(msg) from exc
+        raw_payload = response.json()
+        if not isinstance(raw_payload, list):
+            raise ValueError("Unexpected GitHub Releases API payload format (expected list).")
+        payload = raw_payload
+    except (requests.RequestException, ValueError) as exc:
+        api_error = exc
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        if status_code in (403, 429):
+            logger.warning(
+                f"GitHub API rate limit (HTTP {status_code}); falling back to public HTML releases...",
+                source="github_client",
+            )
+        else:
+            logger.warning(
+                f"GitHub API query failed ({exc}); falling back to public HTML releases...",
+                source="github_client",
+            )
 
-    if not isinstance(payload, list):
-        msg = "Unexpected GitHub Releases API payload format (expected list)."
-        logger.error(msg, source="github_client")
-        raise GitHubReleaseError(msg)
+    if payload is None:
+        try:
+            payload = _fetch_releases_via_html(
+                http, target, timeout, logger, web_url=web_url
+            )
+        except requests.RequestException as html_exc:
+            msg = f"Failed to fetch WSABuilds releases from GitHub API ({api_error}) and HTML fallback ({html_exc})"
+            logger.error(msg, source="github_client")
+            raise GitHubReleaseError(msg) from html_exc
 
     asset = select_matching_lts_asset(payload, target, include_gapps)
     if asset is None:

@@ -48,6 +48,7 @@ def test_i18n_switches_all_13_languages() -> None:
         mgr.set_language(code)
         assert mgr.active_language == code
         assert mgr.t("app.title") == "TINAE"
+        assert mgr.t("os.unsupported_banner") != "os.unsupported_banner"
         lang_lbl = mgr.t("app.language_label")
         env_title = mgr.t("env.section_title")
         assert "." not in lang_lbl and "." not in env_title

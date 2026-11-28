@@ -144,3 +144,38 @@ def test_inspect_system_combines_checks_with_mocks(
         ("VirtualMachinePlatform", True),
         ("HypervisorPlatform", False),
     ]
+    assert info.os_supported is True
+
+
+def test_windows_10_vs_windows_11_os_supported(monkeypatch, tmp_path: Path) -> None:
+    """Build 19044 sets os_supported=False; builds 22631 and 26100 set os_supported=True."""
+    monkeypatch.delenv("PROCESSOR_ARCHITEW6432", raising=False)
+    monkeypatch.setenv("PROCESSOR_ARCHITECTURE", "AMD64")
+    monkeypatch.setattr(system_check, "detect_total_ram_gb", lambda: 16.0)
+    monkeypatch.setattr(system_check, "detect_free_disk_gb", lambda _p: 200.0)
+
+    mock_runner = MagicMock()
+    mock_runner.run.side_effect = lambda cmd, **_kw: CommandResult(
+        command=cmd,
+        returncode=0,
+        stdout="TRUE\n" if cmd[0] == "powershell" else "State : Enabled\n",
+        stderr="",
+    )
+
+    for build, edition, expected_family, expected_supported in (
+        ("19044", "Professional", WindowsFamily.WIN10, False),
+        ("22631", "Professional", WindowsFamily.WIN11, True),
+        ("26100", "IoTEnterpriseS", WindowsFamily.WIN11, True),
+    ):
+        monkeypatch.setattr(
+            system_check,
+            "winreg",
+            _make_fake_winreg(
+                {"CurrentBuildNumber": build, "UBR": 1, "EditionID": edition}
+            ),
+        )
+        logger = DualLogger(log_file=tmp_path / f"sys_{build}.log")
+        info = system_check.inspect_system(logger, runner=mock_runner, disk_path=tmp_path)
+        logger.close()
+        assert info.os_family == expected_family
+        assert info.os_supported is expected_supported

@@ -112,5 +112,8 @@
     "instructions": "1. 打开 PowerShell（或 Windows 终端）。\n2. 粘贴下方命令并按 Enter（完成后会自动关闭）。\n3. 返回此处并点击验证安装。",
     "copy_btn": "复制命令",
     "copied": "已复制！"
+  },
+  "os": {
+    "unsupported_banner": "TINAE 需要 Windows 11（内部版本 22000 或更高版本）。不支持 Windows 10。"
   }
 }
