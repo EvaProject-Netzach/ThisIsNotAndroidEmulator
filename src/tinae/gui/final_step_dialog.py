@@ -103,6 +103,10 @@ class FinalStepDialog(ctk.CTkToplevel):
                 text_color=("#15803D", "#4ADE80"),
             )
             self._fallback_frame.grid_remove()
+            self.after(
+                900,
+                lambda: self.destroy() if self.winfo_exists() else None,
+            )
         else:
             self._status_label.configure(
                 text=self._i18n.t("final_step.fallback_needed"),

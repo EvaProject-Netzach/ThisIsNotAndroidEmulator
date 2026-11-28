@@ -145,6 +145,14 @@ def test_final_step_dialog_auto_apply_and_fallback(monkeypatch) -> None:
         )
         assert dlg._fallback_frame.winfo_manager() == ""
 
+        after_calls: list[int] = []
+        orig_after = dlg.after
+        monkeypatch.setattr(
+            dlg,
+            "after",
+            lambda ms, fn, *a: after_calls.append(ms) or orig_after(ms, fn, *a),
+        )
+
         monkeypatch.setattr(
             "tinae.gui.final_step_dialog.apply_apk_association_native",
             lambda _l: False,
@@ -152,6 +160,7 @@ def test_final_step_dialog_auto_apply_and_fallback(monkeypatch) -> None:
         dlg._auto_apply()
         assert len(verified_calls) == 1
         assert dlg._fallback_frame.winfo_manager() == "grid"
+        assert after_calls == []
 
         monkeypatch.setattr(
             "tinae.gui.final_step_dialog.apply_apk_association_native",
@@ -160,6 +169,26 @@ def test_final_step_dialog_auto_apply_and_fallback(monkeypatch) -> None:
         dlg._auto_apply()
         assert len(verified_calls) == 2
         assert dlg._fallback_frame.winfo_manager() == ""
+        assert 900 in after_calls
         dlg.destroy()
     finally:
         root.destroy()
+
+
+def test_app_auto_fit_geometry_respects_reqheight_and_screen_cap() -> None:
+    """_auto_fit_geometry computes max(reqheight+16, 720) capped at 90% screen height."""
+    from types import SimpleNamespace
+    from tinae.gui.app import TinaeApp
+
+    calls: dict[str, object] = {}
+    fake = SimpleNamespace(
+        update_idletasks=lambda: calls.setdefault("idletasks", True),
+        winfo_screenheight=lambda: 864,
+        winfo_reqheight=lambda: 740,
+        geometry=lambda g: calls.__setitem__("geometry", g),
+        minsize=lambda w, h: calls.__setitem__("minsize", (w, h)),
+    )
+    w, h = TinaeApp._auto_fit_geometry(fake)  # type: ignore[arg-type]
+    assert (w, h) == (980, 756)
+    assert calls["geometry"] == "980x756"
+    assert calls["minsize"] == (920, 680)

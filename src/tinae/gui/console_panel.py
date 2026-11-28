@@ -57,7 +57,7 @@ class ConsolePanel(ctk.CTkFrame):
         self._transient_state: Optional[InstallationState] = InstallationState.CALCULATING
 
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(4, weight=1, minsize=72)
+        self.grid_rowconfigure(4, weight=1, minsize=130)
 
         self._os_banner = ctk.CTkFrame(
             self,
@@ -187,7 +187,7 @@ class ConsolePanel(ctk.CTkFrame):
         self._textbox = ctk.CTkTextbox(
             self,
             wrap="none",
-            height=78,
+            height=135,
             font=ctk.CTkFont(family="Consolas", size=12),
             fg_color=("#111827", "#0B0F19"),
             text_color=("#E5E7EB", "#E5E7EB"),

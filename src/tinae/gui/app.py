@@ -120,10 +120,20 @@ class TinaeApp(ctk.CTk):
             on_fix=self._fix_installation,
         )
         self._console_panel.grid(row=3, column=0, sticky="nsew", padx=16, pady=(3, 8))
+        self._auto_fit_geometry()
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(POLL_INTERVAL_MS, self._poll_queues)
         self._run_initial_system_check()
+
+    def _auto_fit_geometry(self) -> tuple[int, int]:
+        """Size window dynamically so console (8+ lines) and bottom banner fit comfortably."""
+        self.update_idletasks()
+        max_h = max(680, int(self.winfo_screenheight() * 0.90))
+        req_h = min(max(self.winfo_reqheight() + 16, 720), max_h)
+        self.geometry(f"980x{req_h}")
+        self.minsize(920, min(req_h, 680))
+        return 980, req_h
 
     def _run_initial_system_check(self) -> None:
         """Run ``inspect_system``, status inspection, and resume check off the UI thread."""
